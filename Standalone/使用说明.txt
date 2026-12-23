@@ -1,0 +1,30 @@
+原神元素灯效 · 独立版 v1.0.0（不需要胡桃工具箱）
+
+【怎么用】
+1. 双击 GenshinElementLedLoader.exe
+2. 弹出用户账户控制（UAC）时点「是」（注入需要管理员权限）
+3. 保持这个黑窗口开着，正常启动原神（官方启动器/其他启动器都行，不需要胡桃）
+4. 看到下面这行就说明成功了：
+   已向 YuanShen.exe (pid xxxx) 注入 GenshinElementLedHook.dll，识别与灯控已在游戏内运行
+5. 注入成功后其实可以关掉加载器窗口（本次游戏仍生效，DLL 会一直留在游戏进程里直到游戏退出）；
+   但游戏重开后需要再次双击加载器（一直挂着窗口则会在游戏重启后自动重新注入）。
+
+【命令行】
+  GenshinElementLedLoader.exe          常驻监视，原神启动/重启后自动注入
+  GenshinElementLedLoader.exe --once   只检查并注入当前已运行的原神，然后退出
+  GenshinElementLedLoader.exe --help   显示帮助
+
+【配置与日志（与胡桃版相同）】
+  配置: %LOCALAPPDATA%\SnapHutaoRemastered\GenshinElementLed.ini
+        （首次运行自动生成；改完需要重启游戏生效）
+  原生日志: %LOCALAPPDATA%\SnapHutaoRemastered\GenshinElementLed.native.log
+  加载器日志: %LOCALAPPDATA%\SnapHutaoRemastered\GenshinElementLed.loader.log
+
+【注意】
+- 加载器和胡桃插件版二选一即可。如果当前游戏已经被胡桃版注入过，
+  加载器检测到进程里已有 GenshinElementLedHook.dll 会跳过，不会重复注入。
+- 运行期间不要删除同目录的 GenshinElementLedHook.dll（注入时要从这里读取）。
+- 往游戏进程注入 DLL 有被反作弊判定/封号的风险，风险自担；
+  如果不想注入，项目里还保留着纯屏幕识别 + 独立 Python 灯控的旧版（main.py / run.bat），
+  完全不用胡桃也不用注入，但没有旅行者支持和部分新修复。
+- 需要 64 位 Windows 10/11。

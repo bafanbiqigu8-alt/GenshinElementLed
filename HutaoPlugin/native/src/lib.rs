@@ -30,6 +30,8 @@
 #![allow(non_snake_case)]
 #![allow(dead_code)]
 
+pub mod avatar_mem;
+pub mod avatar_table;
 pub mod detector;
 pub mod hid;
 pub mod led;
@@ -509,6 +511,7 @@ fn worker_main() {
     let mut last_scan = 0u64;
     let mut last_log_window: isize = 0;
     let mut logged_capture_ok = false;
+    let mut logged_mem_ok = false;
     let mut fail_count: u32 = 0;
     let mut last_detect_at: u64 = 0;
 
@@ -643,15 +646,33 @@ fn worker_main() {
         let t_now = unsafe { GetTickCount64() };
         if t_now.wrapping_sub(last_detect_at) >= settings.detect_interval_ms {
             last_detect_at = t_now;
-            let frame = detector::Frame {
-                w: full_w,
-                h: full_h,
-                x0,
-                sw: strip_w,
-                sh: strip_h,
-                bgra: unsafe { std::slice::from_raw_parts(d.bits, pixels) },
+
+            // 混合方案：优先内存直读 avatarId（快、准）；读不到 → 回退 HUD 图像识别。
+            let mem_det = if settings.mem_read {
+                avatar_mem::current_detection()
+            } else {
+                None
             };
-            let det = detector.detect(&frame);
+            let det = match mem_det {
+                Some(d) => {
+                    if !logged_mem_ok {
+                        logged_mem_ok = true;
+                        log_line("内存直读 avatarId 生效（内存快速路径）");
+                    }
+                    d
+                }
+                None => {
+                    let frame = detector::Frame {
+                        w: full_w,
+                        h: full_h,
+                        x0,
+                        sw: strip_w,
+                        sh: strip_h,
+                        bgra: unsafe { std::slice::from_raw_parts(d.bits, pixels) },
+                    };
+                    detector.detect(&frame)
+                }
+            };
             let t_done = unsafe { GetTickCount64() };
             if let Some(led) = led_ctrl.as_mut() {
                 led.update(t_done, Some(&det), true);

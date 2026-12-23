@@ -10,6 +10,7 @@
 //!   led_brightness=high            # high / medium / low
 //!   traveler_element=anemo         # 旅行者当前元素：pyro/hydro/anemo/electro/dendro/cryo/geo
 //!   detect_interval_ms=8           # 两次识别之间的最小间隔（抓帧循环里顺带限速）
+//!   mem_read=1                     # 1=优先内存直读 avatarId（失败回退 HUD）；0=只用 HUD
 //!   color_pyro=255,60,20
 //!   color_hydro=30,110,255
 //!   color_anemo=0,220,170
@@ -35,6 +36,8 @@ pub struct Settings {
     /// 旅行者（空/荧）当前元素索引 0..=6；模板只能认出"是旅行者"，灯色由这里决定
     pub traveler_element: u8,
     pub detect_interval_ms: u64,
+    /// 1 = 优先用内存直读 avatarId（失败自动回退 HUD 图像识别）；0 = 只用 HUD
+    pub mem_read: bool,
     pub colors: [[u8; 3]; 9], // 0..6 元素，7 unknown，8 off
     pub restore: [u8; 3],
     pub path: PathBuf,
@@ -61,6 +64,7 @@ no_game_grace_s=4.0\n\
 led_brightness=high\n\
 traveler_element=anemo\n\
 detect_interval_ms=8\n\
+mem_read=1\n\
 color_pyro=255,60,20\n\
 color_hydro=30,110,255\n\
 color_anemo=0,220,170\n\
@@ -102,6 +106,7 @@ pub fn load() -> Settings {
         brightness: "high".to_string(),
         traveler_element: 2, // anemo
         detect_interval_ms: 8,
+        mem_read: true,
         colors: DEFAULT_COLORS,
         restore: [0, 0, 255],
         path: path.clone(),
@@ -150,6 +155,7 @@ pub fn load() -> Settings {
             "detect_interval_ms" => {
                 if let Ok(x) = v.parse::<u64>() { st.detect_interval_ms = x.min(1000); }
             }
+            "mem_read" => st.mem_read = !(v == "0" || v.eq_ignore_ascii_case("false") || v.eq_ignore_ascii_case("off")),
             "color_pyro" => if let Some(c) = parse_rgb(v) { st.colors[0] = c },
             "color_hydro" => if let Some(c) = parse_rgb(v) { st.colors[1] = c },
             "color_anemo" => if let Some(c) = parse_rgb(v) { st.colors[2] = c },

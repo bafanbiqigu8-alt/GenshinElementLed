@@ -151,12 +151,19 @@ impl LedController {
                         d.element_cn().to_string()
                     };
                     crate::log_line(&format!(
-                        "当前角色: {}（{}） 置信度 {:.3} 第{}行 [{}]",
+                        "当前角色: {}（{}） 置信度 {:.3} {}",
                         name,
                         cn,
                         d.score,
-                        d.active_row.map(|r| r + 1).unwrap_or(0),
-                        d.layout.map(|l| l.cn()).unwrap_or("-")
+                        if d.via_mem {
+                            "内存直读".to_string()
+                        } else {
+                            format!(
+                                "第{}行 [{}]",
+                                d.active_row.map(|r| r + 1).unwrap_or(0),
+                                d.layout.map(|l| l.cn()).unwrap_or("-")
+                            )
+                        }
                     ));
                 }
                 self.last_element = Some(e);

@@ -95,6 +95,8 @@ pub struct Detection {
     pub rows: Vec<RowMetric>,
     pub layout: Option<Layout>,
     pub box_xywh: Option<(i32, i32, i32, i32)>, // x0,y0,x1,y1
+    /// true = 来自内存直读 avatarId（非 HUD 图像识别）
+    pub via_mem: bool,
 }
 
 impl Detection {
@@ -1255,6 +1257,7 @@ impl Detector {
                             rows,
                             layout: Some(layout),
                             box_xywh: Some((ncx - si / 2, ncy - si / 2, ncx + si / 2, ncy + si / 2)),
+                            via_mem: false,
                         };
                     }
                     self.verified = None;
@@ -1287,6 +1290,7 @@ impl Detector {
                     rows,
                     layout: Some(layout),
                     box_xywh: Some((top.cx - si / 2, top.cy - si / 2, top.cx + si / 2, top.cy + si / 2)),
+                    via_mem: false,
                 };
             }
             return Detection {

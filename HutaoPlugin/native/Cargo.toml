@@ -19,6 +19,14 @@ path = "src/bin/dump_canvas.rs"
 name = "standalone_loader"
 path = "src/bin/standalone_loader.rs"
 
+[[bin]]
+name = "avatar_probe"
+path = "src/bin/avatar_probe.rs"
+
+[[bin]]
+name = "inject_dll"
+path = "src/bin/inject_dll.rs"
+
 [dependencies]
 png = "0.17"
 
