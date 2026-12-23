@@ -64,16 +64,20 @@ LAYOUT_CN = {"kbm": "键鼠界面", "pad": "手柄界面"}
 ACTIVE_MIN_SCORE = 100.0
 ACTIVE_MIN_MARGIN = 40.0
 BADGE_EVIDENCE = 60.0                # 编号牌白像素超过它 → 判定为键鼠界面
+# 键鼠界面队伍栏也会随版本/场景上下移动（实测 2560x1440 可相差约 50~70px），
+# 对首行 y0 做相位扫描，用「3 个亮编号牌 + 1 个被压暗的在场编号牌」锁定真实行网格。
+KBM_Y0_SCAN = (0.140, 0.400, 0.004)  # (起点, 终点, 步长) /H
+KBM_STRONG_BADGE = 200.0
+KBM_ACTIVE_BADGE_MAX = 80.0
 
-# pad 活跃行判定：高亮横幅的亮度差（0~255 亮度单位）
-BANNER_X = (-0.27, -0.15)            # 横幅/名字所在横向范围（距右缘 /H）
-BANNER_A_DY = 0.014                  # 主带半高 /H
-BANNER_REF_DY = (0.032, 0.048)       # 上下参考带（行间隙）/H
-PAD_MIN_SCORE = 12.0
-PAD_MIN_MARGIN = 8.0
-PAD_NAME_MIN = 100.0                 # pad 活跃行名字区白像素下限（归一化，防止纯背景亮带误判）
-PAD_Y0_SCAN = (0.265, 0.004)         # 手柄界面队伍栏可能整体上下滑动（剧情对话时上移约 0.032H）：
-                                     # 对首行 y0 做相位扫描（一个行距为周期），按「单峰突出度」选最优相位
+# pad 活跃行判定：检测名字右侧的白色 ◀ 三角箭头（实心左三角，约 9×13px @1440p）。
+# 相比亮度横幅，它不受亮背景（白墙/楼梯/天空）干扰，同时直接给出在场行 y。
+PAD_ARROW_X = (-0.255, -0.175)       # 箭头搜索横向范围（W + x*H）
+PAD_ARROW_Y = (0.22, 0.57)           # 纵向范围 /H（覆盖整列队伍栏）
+PAD_ARROW_THRESHOLD = 0.78
+PAD_ARROW_ROW_OFFSET = 0.0052        # 箭头中心比行中心略低 /H
+PAD_Y0_SCAN = (0.265, 0.004)         # 兼容保留（旧横幅相位扫描起点）
+PAD_NAME_MIN = 100.0                 # 兼容保留
 
 # 头像搜索（偏移均为 1080p 像素，按 H/1080 缩放）
 COARSE_N = 32                         # 粗搜缩略图边长
@@ -118,6 +122,7 @@ class ElementDetector:
         self._canvases: dict[tuple[str, int], np.ndarray] = {}
         self._verify_cache: dict[tuple[str, int], tuple[np.ndarray, np.ndarray]] = {}
         self._banks: dict[int, tuple] = {}
+        self._arrow_kernels: dict[int, np.ndarray] = {}
         self._verified: dict | None = None
         self.last_ranking: list[dict] = []
 
@@ -200,7 +205,6 @@ class ElementDetector:
     def _row_metrics(self, frame: np.ndarray, H: int, W: int, layout: str, y0_px: float | None = None) -> list[dict]:
         lay = LAYOUTS[layout]
         norm = (H / 1080.0) ** 2
-        bx0, bx1 = W + BANNER_X[0] * H, W + BANNER_X[1] * H
         y0 = lay["row_y0"] * H if y0_px is None else float(y0_px)
         dy_px = lay["row_dy"] * H
         rows = []
@@ -233,8 +237,6 @@ class ElementDetector:
                 "banner_diff": 0.0,
                 "active_score": 0.0,
             }
-            if layout == "pad":
-                row["banner_diff"] = self._banner_score(frame, H, W, bx0, bx1, y)
             rows.append(row)
         return rows
 
@@ -267,44 +269,108 @@ class ElementDetector:
             return best
         return None
 
-    def _banner_score(self, frame: np.ndarray, H: int, W: int, x0: float, x1: float, y: float) -> float:
-        a = self._band_lum(frame, H, W, x0, x1, y - BANNER_A_DY * H, y + BANNER_A_DY * H)
-        u = self._band_lum(frame, H, W, x0, x1, y - BANNER_REF_DY[1] * H, y - BANNER_REF_DY[0] * H)
-        d = self._band_lum(frame, H, W, x0, x1, y + BANNER_REF_DY[0] * H, y + BANNER_REF_DY[1] * H)
-        return a - 0.5 * (u + d)
+    def _eval_kbm(self, frame: np.ndarray, H: int, W: int):
+        """键鼠界面：对首行 y0 做相位扫描。
+
+        键鼠队伍栏有 3 个亮白编号牌 + 1 个被压暗的在场编号牌（白像素近 0）。
+        以「强编号牌行数最多、且在场行编号牌必须暗」筛选真实行网格，再按
+        `name_white - 2*badge_white` 选在场行，兼容队伍栏整体上移/下移。
+        """
+        lay = LAYOUTS["kbm"]
+        start, end, step_f = KBM_Y0_SCAN
+        start_px, end_px, step_px = start * H, end * H, max(1.0, step_f * H)
+        best_key = None
+        best_rows = None
+        best_active = None
+        n = int((end_px - start_px) / step_px)
+        for k in range(n + 1):
+            y0 = start_px + k * step_px
+            rows = self._row_metrics(frame, H, W, "kbm", y0_px=y0)
+            active = self._pick_active(rows, "kbm")
+            if active is None:
+                continue
+            strong_idx = [i for i, r in enumerate(rows) if r["badge_white"] >= KBM_STRONG_BADGE]
+            low_idx = [i for i, r in enumerate(rows) if r["badge_white"] < KBM_ACTIVE_BADGE_MAX]
+            if len(strong_idx) != 3 or len(low_idx) != 1:
+                continue
+            if active != low_idx[0]:
+                continue
+            sv = [rows[i]["badge_white"] for i in strong_idx]
+            if max(sv) > 2.0 * min(sv):
+                continue
+            key = (len(strong_idx), rows[active]["active_score"])
+            if best_key is None or key > best_key:
+                best_key, best_rows, best_active = key, rows, active
+        if best_rows is None:
+            return self._row_metrics(frame, H, W, "kbm"), None
+        return best_rows, best_active
+
+    def _arrow_kernel(self, H: int) -> np.ndarray:
+        """实心左指三角（◀）匹配核：三角内 +1/Nin，框内其余 -1/Nout。
+
+        对纯白背景（内外都白）得分≈0，对白色三角（内白外非白）得分≈1。
+        """
+        K = self._arrow_kernels.get(H)
+        if K is not None:
+            return K
+        s = H / 1440.0
+        h = max(7, int(round(13 * s)) | 1)
+        w = max(5, int(round(9 * s)) | 1)
+        pad = max(2, int(round(3 * s)))
+        inner = np.zeros((h + 2 * pad, w + 2 * pad), np.float32)
+        maxd = (h - 1) / 2.0
+        for i in range(h):
+            d = abs(i - maxd)
+            xl = int(round((w - 1) * d / maxd)) if maxd > 0 else 0
+            inner[pad + i, pad + xl:pad + w] = 1.0
+        nin = float(inner.sum())
+        K = np.zeros_like(inner)
+        K[inner > 0] = 1.0 / nin
+        K[inner == 0] = -1.0 / (inner.size - nin)
+        self._arrow_kernels[H] = K
+        return K
+
+    def _find_pad_arrow(self, frame: np.ndarray, H: int, W: int):
+        """在手柄界面队伍栏区域找白色 ◀ 箭头，返回 (score, cx, cy)。"""
+        K = self._arrow_kernel(H)
+        mn = frame.min(axis=2).astype(np.int16)
+        mx = frame.max(axis=2).astype(np.int16)
+        mask = ((mn > 185) & ((mx - mn) < 55)).astype(np.float32)
+        xa = max(0, int(round(W + PAD_ARROW_X[0] * H)))
+        xb = min(W, int(round(W + PAD_ARROW_X[1] * H)))
+        ya = max(0, int(round(PAD_ARROW_Y[0] * H)))
+        yb = min(H, int(round(PAD_ARROW_Y[1] * H)))
+        if xb <= xa or yb <= ya:
+            return -1.0, 0, 0
+        roi = mask[ya:yb, xa:xb]
+        r = cv2.filter2D(roi, -1, K, borderType=cv2.BORDER_CONSTANT)
+        _, mxv, _, ml = cv2.minMaxLoc(r)
+        return float(mxv), xa + ml[0], ya + ml[1]
 
     def _eval_pad(self, frame: np.ndarray, H: int, W: int):
-        """手柄界面：对首行 y0 做相位扫描找到队伍栏整体位置，再按行距铺 4 行。
+        """手柄界面：用在场行名字右侧的白色 ◀ 箭头定位活跃行。
 
-        对每个候选相位算 4 行的横幅亮度差，用「最高分 - 次高分」衡量单峰突出度：
-        真正的队伍栏只有一行（在场行）亮起，假相位（背景亮带同时对到多行）突出度低。
+        箭头模板不受亮背景干扰，且其 y 直接给出活跃行中心；
+        再按行距回推 4 行网格（槽位只用于显示/日志）。
         """
-        lay = LAYOUTS["pad"]
-        dy = lay["row_dy"] * H
-        x0, x1 = W + BANNER_X[0] * H, W + BANNER_X[1] * H
-        start, step = PAD_Y0_SCAN[0] * H, PAD_Y0_SCAN[1] * H
-        best = None  # (margin, y0)
-        for k in range(max(1, int(round(dy / step)))):
-            y0 = start + k * step
-            scores = [self._banner_score(frame, H, W, x0, x1, y0 + i * dy) for i in range(ROW_COUNT)]
-            top = sorted(scores, reverse=True)
-            margin = top[0] - top[1]
-            if best is None or margin > best[0]:
-                best = (margin, y0)
-        margin, y0 = best
-        rows = self._row_metrics(frame, H, W, "pad", y0_px=y0)
-        active = self._pick_active(rows, "pad")
-        if active is None or rows[active]["name_white"] < PAD_NAME_MIN:
+        score, _cx, cy = self._find_pad_arrow(frame, H, W)
+        if score < PAD_ARROW_THRESHOLD:
             return self._row_metrics(frame, H, W, "pad"), None
+        active_y = float(cy) - PAD_ARROW_ROW_OFFSET * H
+        dy = LAYOUTS["pad"]["row_dy"] * H
+        start = PAD_Y0_SCAN[0] * H
+        import math
+        q = int(math.floor((active_y - start) / dy))
+        active = max(0, min(ROW_COUNT - 1, q))
+        y0 = active_y - active * dy
+        rows = self._row_metrics(frame, H, W, "pad", y0_px=y0)
+        rows[active]["active_score"] = score * 100.0
         return rows, active
 
     def _select_layout(self, frame: np.ndarray, H: int, W: int):
-        """返回 (layout, rows, active_row)。两套布局都算一遍特征，按证据选择。"""
-        rows_kb = self._row_metrics(frame, H, W, "kbm")
-        active_kb = self._pick_active(rows_kb, "kbm")
-        badge_max = max((r["badge_white"] for r in rows_kb), default=0.0)
-        if badge_max >= BADGE_EVIDENCE and active_kb is not None:
-            # 出现实心白编号牌且存在合法活跃行 → 键鼠界面
+        """返回 (layout, rows, active_row)。按证据选择键鼠/手柄布局。"""
+        rows_kb, active_kb = self._eval_kbm(frame, H, W)
+        if active_kb is not None:
             return "kbm", rows_kb, active_kb
         rows_pd, active_pd = self._eval_pad(frame, H, W)
         if active_pd is not None:
@@ -412,13 +478,7 @@ class ElementDetector:
         if layout is None or active is None:
             return Detection(rows=rows, layout=layout)
         row_y = rows[active]["y"]
-        if layout == "pad":
-            # 相位扫描得到的行网格没有绝对锚点，按标称首行 y 折算回 1~4 号位（仅用于显示/日志）
-            lay = LAYOUTS["pad"]
-            slot = int(round((row_y - lay["row_y0"] * H) / (lay["row_dy"] * H)))
-            slot = max(0, min(ROW_COUNT - 1, slot))
-        else:
-            slot = active
+        slot = active
 
         # 稳态：校验上一帧命中的角色模板（位置/尺寸/布局都沿用）
         # 键鼠界面按行号比对；手柄界面队伍栏会整体滑动（剧情对话上移），按活跃行 y 坐标比对

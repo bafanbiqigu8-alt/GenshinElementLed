@@ -31,6 +31,15 @@ const PAD_SCALES: [f32; 3] = [0.0656, 0.0708, 0.0756];
 const ACTIVE_MIN_SCORE: f32 = 100.0;
 const ACTIVE_MIN_MARGIN: f32 = 40.0;
 const BADGE_EVIDENCE: f32 = 60.0;
+// 键鼠队伍栏整体位置会变化：对首行 y0 做相位扫描，用编号牌排布锁定行网格。
+const KBM_Y0_SCAN: (f32, f32, f32) = (0.140, 0.400, 0.004);
+const KBM_STRONG_BADGE: f32 = 200.0;
+const KBM_ACTIVE_BADGE_MAX: f32 = 80.0;
+// 手柄界面：用名字右侧的白色 ◀ 三角箭头定位在场行（不受亮背景横幅干扰）。
+const PAD_ARROW_X: (f32, f32) = (-0.255, -0.175);
+const PAD_ARROW_Y: (f32, f32) = (0.22, 0.57);
+const PAD_ARROW_THRESHOLD: f32 = 0.78;
+const PAD_ARROW_ROW_OFFSET: f32 = 0.0052;
 
 const BANNER_X: (f32, f32) = (-0.27, -0.15);
 const BANNER_A_DY: f32 = 0.014;
@@ -608,12 +617,51 @@ struct Verified {
     layout: Layout,
 }
 
+#[derive(Clone)]
+struct ArrowKernel {
+    h: i32,
+    w: i32,
+    pad: i32,
+    kw: i32,
+    kh: i32,
+    nin: i32,
+    nout: i32,
+    row_xl: Vec<i32>,
+}
+
+impl ArrowKernel {
+    fn for_frame(h_frame: i32) -> ArrowKernel {
+        let s = h_frame as f32 / 1440.0;
+        let h = (((13.0 * s).round() as i32).max(7)) | 1;
+        let w = (((9.0 * s).round() as i32).max(5)) | 1;
+        let pad = ((3.0 * s).round() as i32).max(2);
+        let kw = w + 2 * pad;
+        let kh = h + 2 * pad;
+        let maxd = (h - 1) as f32 / 2.0;
+        let mut row_xl = Vec::with_capacity(h as usize);
+        let mut nin = 0i32;
+        for i in 0..h {
+            let d = (i as f32 - maxd).abs();
+            let xl = if maxd > 0.0 {
+                ((w - 1) as f32 * d / maxd).round() as i32
+            } else {
+                0
+            };
+            row_xl.push(xl);
+            nin += w - xl;
+        }
+        let nbox = kw * kh;
+        ArrowKernel { h, w, pad, kw, kh, nin, nout: nbox - nin, row_xl }
+    }
+}
+
 pub struct Detector {
     pub min_score: f32,
     chars: &'static [CharTpl],
     canvases: HashMap<(usize, usize), Rc<CanvasEntry>>,
     banks: HashMap<usize, Rc<Bank>>,
     verified: Option<Verified>,
+    arrow_kernel: Option<(i32, ArrowKernel)>,
     // 横幅亮度积分：对固定 x 范围按行求和的前缀和
     lum_prefix: Vec<f64>,
     lum_xa: i32,
@@ -645,6 +693,7 @@ impl Detector {
             canvases: HashMap::new(),
             banks: HashMap::new(),
             verified: None,
+            arrow_kernel: None,
             lum_prefix: Vec::new(),
             lum_xa: 0,
             lum_xb: 0,
@@ -778,16 +827,13 @@ impl Detector {
             let by0 = (y - bv).round() as i32;
             let by1 = (y + bv).round() as i32;
             let bw = white_count(frame, bx0_, by0, bx1_, by1, 190, 40);
-            let mut m = RowMetric {
+            let m = RowMetric {
                 y,
                 name_white: nw as f32 / norm,
                 badge_white: bw as f32 / norm,
                 banner_diff: 0.0,
                 active_score: 0.0,
             };
-            if layout == Layout::Pad {
-                m.banner_diff = self.banner_score(h, y);
-            }
             rows.push(m);
         }
         rows
@@ -842,50 +888,203 @@ impl Detector {
         None
     }
 
-    fn eval_pad(&self, frame: &Frame, h: i32, w: i32) -> (Vec<RowMetric>, Option<usize>) {
+    fn eval_kbm(&self, frame: &Frame, h: i32, w: i32) -> (Vec<RowMetric>, Option<usize>) {
         let hf = h as f32;
-        let dy = PAD_ROW_DY * hf;
-        let start = PAD_Y0_SCAN.0 * hf;
-        let step = PAD_Y0_SCAN.1 * hf;
-        let phases = ((dy / step).round() as i32).max(1);
-        let mut best_margin = f32::NEG_INFINITY;
-        let mut best_y0 = start;
-        for k in 0..phases {
+        let wf = w as f32;
+        let norm = (hf / 1080.0) * (hf / 1080.0);
+        let dy = KBM_ROW_DY * hf;
+        let start = KBM_Y0_SCAN.0 * hf;
+        let end = KBM_Y0_SCAN.1 * hf;
+        let step = (KBM_Y0_SCAN.2 * hf).max(1.0);
+        let nx0 = (wf + NAME_BOX.0 * hf).round() as i32;
+        let nx1 = (wf + NAME_BOX.1 * hf).round() as i32;
+        let bcx = wf + BADGE_BOX.0 * hf;
+        let bh = BADGE_BOX.1 * hf;
+        let bv = BADGE_BOX.2 * hf;
+        let bx0_ = (bcx - bh).round() as i32;
+        let bx1_ = (bcx + bh).round() as i32;
+
+        let mut best_key = (0i32, f32::NEG_INFINITY);
+        let mut best_y0 = 0f32;
+        let mut best_active: Option<usize> = None;
+        let phases = ((end - start) / step).floor() as i32;
+        for k in 0..=phases {
             let y0 = start + k as f32 * step;
-            let mut scores = [0f32; ROW_COUNT];
-            for (i, sc) in scores.iter_mut().enumerate() {
-                *sc = self.banner_score(h, y0 + i as f32 * dy);
-            }
-            // 最高与次高
-            let mut top1 = f32::NEG_INFINITY;
-            let mut top2 = f32::NEG_INFINITY;
-            for &s in scores.iter() {
-                if s > top1 {
-                    top2 = top1;
-                    top1 = s;
-                } else if s > top2 {
-                    top2 = s;
+            let mut badges = [0f32; ROW_COUNT];
+            let mut strong_count = 0i32;
+            let mut low_count = 0i32;
+            let mut low_idx = 0usize;
+            let mut strong_min = f32::INFINITY;
+            let mut strong_max = 0f32;
+            for i in 0..ROW_COUNT {
+                let y = y0 + dy * i as f32;
+                let by0 = (y - bv).round() as i32;
+                let by1 = (y + bv).round() as i32;
+                let b = white_count(frame, bx0_, by0, bx1_, by1, 190, 40) as f32 / norm;
+                badges[i] = b;
+                if b >= KBM_STRONG_BADGE {
+                    strong_count += 1;
+                    strong_min = strong_min.min(b);
+                    strong_max = strong_max.max(b);
+                }
+                if b < KBM_ACTIVE_BADGE_MAX {
+                    low_count += 1;
+                    low_idx = i;
                 }
             }
-            let margin = top1 - top2;
-            if margin > best_margin {
-                best_margin = margin;
+            // 键鼠队伍栏：3 个亮白编号牌 + 1 个被压暗的在场编号牌
+            if strong_count != 3 || low_count != 1 || strong_max > 2.0 * strong_min {
+                continue;
+            }
+            let y = y0 + dy * low_idx as f32;
+            let ny0 = (y + NAME_BOX.2 * hf).round() as i32;
+            let ny1 = (y + NAME_BOX.3 * hf).round() as i32;
+            let nw = white_count(frame, nx0, ny0, nx1, ny1, 190, 45) as f32 / norm;
+            let active_score = nw - 2.0 * badges[low_idx];
+            if active_score < ACTIVE_MIN_SCORE {
+                continue;
+            }
+            let key = (3i32, active_score);
+            if key > best_key {
+                best_key = key;
                 best_y0 = y0;
+                best_active = Some(low_idx);
             }
         }
-        let mut rows = self.row_metrics(frame, h, w, Layout::Pad, Some(best_y0));
-        let active = Self::pick_active(&mut rows, Layout::Pad);
-        match active {
-            Some(a) if rows[a].name_white >= PAD_NAME_MIN => (rows, Some(a)),
-            _ => (self.row_metrics(frame, h, w, Layout::Pad, None), None),
-        }
+        let Some(active) = best_active else {
+            return (self.row_metrics(frame, h, w, Layout::Kbm, None), None);
+        };
+        let mut rows = self.row_metrics(frame, h, w, Layout::Kbm, Some(best_y0));
+        rows[active].active_score = best_key.1;
+        (rows, Some(active))
     }
 
-    fn select_layout(&self, frame: &Frame, h: i32, w: i32) -> (Option<Layout>, Vec<RowMetric>, Option<usize>) {
-        let mut rows_kb = self.row_metrics(frame, h, w, Layout::Kbm, None);
-        let active_kb = Self::pick_active(&mut rows_kb, Layout::Kbm);
-        let badge_max = rows_kb.iter().map(|r| r.badge_white).fold(0f32, f32::max);
-        if badge_max >= BADGE_EVIDENCE && active_kb.is_some() {
+    fn arrow_kernel(&mut self, h: i32) -> ArrowKernel {
+        if let Some((hh, k)) = &self.arrow_kernel {
+            if *hh == h {
+                return k.clone();
+            }
+        }
+        let k = ArrowKernel::for_frame(h);
+        self.arrow_kernel = Some((h, k.clone()));
+        k
+    }
+
+    fn find_pad_arrow(&mut self, frame: &Frame, h: i32, w: i32) -> (f32, i32, i32) {
+        let hf = h as f32;
+        let wf = w as f32;
+        let ak = self.arrow_kernel(h);
+        let vx0 = frame.vis_x0().max(0);
+        let vx1 = frame.vis_x1().min(w);
+        let vy1 = frame.vis_y1().min(h);
+        let xa = ((wf + PAD_ARROW_X.0 * hf).round() as i32).max(vx0).min(vx1);
+        let xb = ((wf + PAD_ARROW_X.1 * hf).round() as i32).max(vx0).min(vx1);
+        let ya = ((PAD_ARROW_Y.0 * hf).round() as i32).max(0).min(vy1);
+        let yb = ((PAD_ARROW_Y.1 * hf).round() as i32).max(0).min(vy1);
+        if xb - xa < ak.kw || yb - ya < ak.kh {
+            return (-1.0, 0, 0);
+        }
+        let rw = (xb - xa) as usize;
+        let rh = (yb - ya) as usize;
+        // 白色 mask 的行前缀和（min(B,G,R)>185 且 max-min<55，与 detector.py 一致）
+        let stride = frame.stride();
+        let data = frame.bgra;
+        let mut prefix = vec![0i32; rh * (rw + 1)];
+        for yy in 0..rh {
+            let y = ya + yy as i32;
+            let row = y as usize * stride;
+            let base = yy * (rw + 1);
+            let mut acc = 0i32;
+            for xx in 0..rw {
+                let x = xa + xx as i32;
+                let i = row + ((x - frame.x0) as usize) * 4;
+                let b = data[i] as i32;
+                let g = data[i + 1] as i32;
+                let r = data[i + 2] as i32;
+                let mn = b.min(g).min(r);
+                let mx = b.max(g).max(r);
+                if mn > 185 && (mx - mn) < 55 {
+                    acc += 1;
+                }
+                prefix[base + xx + 1] = acc;
+            }
+        }
+        let half_w = ak.kw / 2;
+        let half_h = ak.kh / 2;
+        let rx_min = half_w;
+        let rx_max = rw as i32 - half_w - 1;
+        let ry_min = half_h;
+        let ry_max = rh as i32 - half_h - 1;
+        let eval = |rx: i32, ry: i32| -> f32 {
+            let x0 = rx - half_w;
+            let y0 = ry - half_h;
+            let mut total = 0i32;
+            for rr in 0..ak.kh {
+                let base = (y0 + rr) as usize * (rw + 1);
+                total += prefix[base + (x0 + ak.kw) as usize] - prefix[base + x0 as usize];
+            }
+            let mut inside = 0i32;
+            for ii in 0..ak.h {
+                let base = (y0 + ak.pad + ii) as usize * (rw + 1);
+                let xa_ = x0 + ak.pad + ak.row_xl[ii as usize];
+                let xb_ = x0 + ak.pad + ak.w;
+                inside += prefix[base + xb_ as usize] - prefix[base + xa_ as usize];
+            }
+            inside as f32 / ak.nin as f32 - (total - inside) as f32 / ak.nout as f32
+        };
+        // 粗扫步长 2，再在最优位置 ±2 精扫
+        let mut best = (f32::NEG_INFINITY, rx_min, ry_min);
+        let mut ry = ry_min;
+        while ry <= ry_max {
+            let mut rx = rx_min;
+            while rx <= rx_max {
+                let s = eval(rx, ry);
+                if s > best.0 {
+                    best = (s, rx, ry);
+                }
+                rx += 2;
+            }
+            ry += 2;
+        }
+        if !best.0.is_finite() {
+            return (-1.0, 0, 0);
+        }
+        let bx = best.1;
+        let by = best.2;
+        let mut refined = (f32::NEG_INFINITY, bx, by);
+        for dy in -2..=2 {
+            for dx in -2..=2 {
+                let rx = (bx + dx).clamp(rx_min, rx_max);
+                let ry = (by + dy).clamp(ry_min, ry_max);
+                let s = eval(rx, ry);
+                if s > refined.0 {
+                    refined = (s, rx, ry);
+                }
+            }
+        }
+        (refined.0, xa + refined.1, ya + refined.2)
+    }
+
+    fn eval_pad(&mut self, frame: &Frame, h: i32, w: i32) -> (Vec<RowMetric>, Option<usize>) {
+        let hf = h as f32;
+        let (score, _cx, cy) = self.find_pad_arrow(frame, h, w);
+        if score < PAD_ARROW_THRESHOLD {
+            return (self.row_metrics(frame, h, w, Layout::Pad, None), None);
+        }
+        let active_y = cy as f32 - PAD_ARROW_ROW_OFFSET * hf;
+        let dy = PAD_ROW_DY * hf;
+        let start = PAD_Y0_SCAN.0 * hf;
+        let q = ((active_y - start) / dy).floor() as i32;
+        let active = q.clamp(0, ROW_COUNT as i32 - 1) as usize;
+        let y0 = active_y - active as f32 * dy;
+        let mut rows = self.row_metrics(frame, h, w, Layout::Pad, Some(y0));
+        rows[active].active_score = score * 100.0;
+        (rows, Some(active))
+    }
+
+    fn select_layout(&mut self, frame: &Frame, h: i32, w: i32) -> (Option<Layout>, Vec<RowMetric>, Option<usize>) {
+        let (rows_kb, active_kb) = self.eval_kbm(frame, h, w);
+        if active_kb.is_some() {
             return (Some(Layout::Kbm), rows_kb, active_kb);
         }
         let (rows_pd, active_pd) = self.eval_pad(frame, h, w);
@@ -1025,20 +1224,12 @@ impl Detector {
         if h < 360 || w < 640 {
             return Detection::default();
         }
-        self.build_banner_lum(frame, w, h);
         let (layout, rows, active) = self.select_layout(frame, h, w);
         let (Some(layout), Some(active)) = (layout, active) else {
             return Detection { rows, layout: None, ..Default::default() };
         };
         let row_y = rows[active].y;
-        let slot = match layout {
-            Layout::Kbm => active,
-            Layout::Pad => {
-                let hf = h as f32;
-                let s = ((row_y - PAD_ROW_Y0 * hf) / (PAD_ROW_DY * hf)).round() as i32;
-                s.clamp(0, ROW_COUNT as i32 - 1) as usize
-            }
-        };
+        let slot = active;
 
         // 稳态校验
         if let Some(v) = self.verified.clone() {

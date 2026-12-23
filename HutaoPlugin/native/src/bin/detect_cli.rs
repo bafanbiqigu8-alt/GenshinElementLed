@@ -65,6 +65,7 @@ fn main() {
     }
     let mut repeat = 1usize;
     let mut show_rows = false;
+    let mut strip = false;
     let mut i = 2;
     while i < args.len() {
         match args[i].as_str() {
@@ -73,12 +74,28 @@ fn main() {
                 repeat = args[i].parse().unwrap_or(1);
             }
             "--rows" => show_rows = true,
+            "--strip" => strip = true,
             _ => {}
         }
         i += 1;
     }
     let (w, h, bgra) = load_png_bgra(&args[1]);
-    let frame = Frame { w, h, x0: 0, sw: w, sh: h, bgra: &bgra };
+    // --strip: 模拟 DLL 运行时只抓右侧队伍栏窄条（Frame.x0 != 0）
+    let (x0, sw, bgra) = if strip {
+        let sw = ((0.30 * h as f32 + 8.0).round() as i32).clamp(1, w);
+        let x0 = w - sw;
+        let mut out = vec![0u8; (sw as usize) * (h as usize) * 4];
+        for y in 0..h as usize {
+            let src = (y * w as usize + x0 as usize) * 4;
+            let dst = y * sw as usize * 4;
+            let n = sw as usize * 4;
+            out[dst..dst + n].copy_from_slice(&bgra[src..src + n]);
+        }
+        (x0, sw, out)
+    } else {
+        (0, w, bgra)
+    };
+    let frame = Frame { w, h, x0, sw, sh: h, bgra: &bgra };
     let mut det = Detector::new(0.80);
     let t0 = Instant::now();
     det.warmup(h);
