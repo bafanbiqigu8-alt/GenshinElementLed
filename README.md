@@ -33,8 +33,19 @@
   | `unknown_hold_s` | 1.5 | 认不出角色时保持原色多久再变灰白 |
   | `no_game_grace_s` | 4.0 | 游戏窗口消失/最小化后延迟多久熄灯 |
   | `led_brightness` | high | high / medium / low |
+  | `traveler_element` | anemo | 旅行者当前元素（pyro/hydro/anemo/electro/dendro/cryo/geo），改完重启游戏 |
   | `detect_interval_ms` | 8 | 两次识别间最小间隔（抓帧循环里限速用） |
 - **变化/限制**：DLL 内没有托盘图标，也就没有「暂停灯效 / 退出 / 退出时恢复默认蓝」；关闭游戏后 DLL 随进程结束，灯条停在最后状态（正常流程下最小化/退出 4 秒后会先熄灯）。想恢复默认蓝可用 `tools\test_led.py` 或重新插拔手柄。另：当前游戏进程如果之前已加载过旧版 DLL，再被注入新版时两者会同时存在（功能正常，但共享内存 seq 会互相干扰，本次已实测可正常工作；**下次重启游戏即为干净的单 DLL 状态**）。
+
+### 脱离胡桃工具箱：独立加载器
+
+不想装/不想开胡桃也可以直接用同一套 DLL：`Standalone\` 目录（打包件也可从 `release\GenshinElementLed-Standalone-v1.0.0.zip` 获取）里有 `GenshinElementLedLoader.exe` + `GenshinElementLedHook.dll` + `使用说明.txt`。
+
+- 双击 `GenshinElementLedLoader.exe` → UAC 点「是」→ 保持黑窗口运行 → 正常启动原神即可；它每 0.5 秒扫描 `YuanShen.exe` / `GenshinImpact.exe`，没注入过就用和胡桃插件相同的 `OpenProcess + CreateRemoteThread(LoadLibraryW)` 注入，游戏重启后会自动重新注入。注入成功后关掉加载器窗口也不影响本次游戏（DLL 已留在游戏进程里）。
+- `GenshinElementLedLoader.exe --once` 只注入当前已运行的游戏后退出；`--help` 看帮助。
+- 源码：`HutaoPlugin\native\src\bin\standalone_loader.rs`（纯 Rust + Win32 API，无额外依赖）；加载器日志写 `%LOCALAPPDATA%\SnapHutaoRemastered\GenshinElementLed.loader.log`，DLL 的配置/日志路径与胡桃版完全一致。
+- 若游戏已被胡桃版注入过，加载器通过 `K32EnumProcessModules` 看到同名模块会跳过，不会重复注入；两套入口二选一即可。
+- 如果完全不想注入，也还能用更早的纯 Python 屏幕识别版：`run.bat`（`main.py`），不依赖胡桃、不往游戏里注入任何东西，但没有旅行者支持和震动修复等最新改动。
 
 ## 胡桃插件直连模式（可选，帧龄约 10~20ms）
 

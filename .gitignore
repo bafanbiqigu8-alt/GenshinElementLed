@@ -22,3 +22,4 @@ HutaoPlugin/GenshinElementLed.Plugin/bin/
 
 # git archive 打包输出
 release/
+Standalone/
