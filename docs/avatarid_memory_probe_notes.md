@@ -282,3 +282,12 @@ UnknownCheats 上 6.7 的 offset 帖确认了这代 IL2CPP 运行时类布局（
 - v71：200ms 采样器（pid 8720）。t=59515ms 切角色：`10000060(夜兰) → 10000078(艾尔海森)`；key 0x8000286→0x8000284、value 指针变、klass 不变；953 次采样 fails=0 ✓。之后切枫原万叶（风）生产日志也确认 ✓。
 - **静态速查（RVA 相对 base 0x7FF6B50F0000）**：0x56ED890=根指针槽；0x5715090=ABNINHDJNFG klass 槽；0x56BA9FE=路径 flag；0x3B2DF0 trampoline；0x3B41C0 upvalue 取值 helper；0x1DA4580 upvalue[0] stub；0xC9AC680 方法 stub；0xFD1DA00 getter；0x8B50220 字典查找；0xB926590 flag==1 路径。
 - **已接入生产 DLL（v1.1.0）**：`native/src/avatar_mem.rs`（纯 ReadProcessMemory、klass+值域校验、失败返回 None → 回退 HUD 识别）+ `avatar_table.rs`（tools/gen_avatar_table.py 从 characters.json 生成：avatarId→名字+元素；10000005/10000007=旅行者→9）+ `settings.ini` 的 `mem_read=1`。实测注入 pid 8720：日志 `内存直读 avatarId 生效（内存快速路径）` → `当前角色: 艾尔海森（草） 置信度 1.000 内存直读` → 切人后 `当前角色: 枫原万叶（风） 置信度 1.000 内存直读` ✓
+
+## v72（试玩角色 / 剧情临时第 5 人，2026-12-23）
+
+- 现象：剧情战斗里队伍临时加入第 5 人，切到 TA 时灯条不变色。
+- 实测（pid 10896，队伍 娜维娅/夜兰/琴/钟离 + 试玩伊涅芙）：同一条内存链路读到 avatarId = **10000903**，不是伊涅芙本体 10000116。字典 `IGCKGGHDHKB` 里 5 条 entry 都在（key 0x8001004/6/8/A + 试玩 0x8001013），链路本身通。
+- 旧版 `AVATAR_ID_MAX = 10_000_400` 把 10000903 挡掉 → 返回 None → 回退 HUD；5 人布局下 HUD 不稳定（日志出现「钟离 第1行 / 夜兰 第3行 / 琴 第4行」及 0.926 的「伊涅芙 第4行」）。
+- 试玩 id 来历（社区解包 GuraFoundation/YuanShenResources → ExcelBinOutput/AvatarExcelConfigData.json，2026-12-15）：`10000901 玛薇卡 / 10000902 胡桃 / 10000903 伊涅芙 / 10000904 哥伦比娅` 是本体复制行（只换 id 和展示资源 hash，skillDepotId / sideIconName 与本体一致）；10000998/999 是旅行者试玩。映射：试玩行 `sideIconName` == 本体在 data/characters.json 的 `icon` → 继承名字 + 元素；已存 `data/trial_avatars.json`。
+- 修复（v1.1.1）：值域上限 → `10_000_999`；`gen_avatar_table.py` 并入 trial 行（`(10000903, "伊涅芙·试用", 3)`）；单测 `avatar_mem::tests::trial_avatar_maps_to_base_element`。
+- 排查用工具：`tools/live_avatar_probe.py`（管理员运行，按同一条内存链路读当前 avatarId）。

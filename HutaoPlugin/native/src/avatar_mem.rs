@@ -48,7 +48,9 @@ const DICT_COMPARER_OFF: u64 = 0x28;
 const VALUE_ID_OFF: u64 = 0x494;
 
 const AVATAR_ID_MIN: u32 = 10_000_000;
-const AVATAR_ID_MAX: u32 = 10_000_400;
+/// 上限放到 10000999：剧情/活动里临时加入队伍的「试玩角色」用的是 100009xx 段的 id
+/// （如 10000903 = 伊涅芙试玩版，见 data/trial_avatars.json）。
+const AVATAR_ID_MAX: u32 = 10_000_999;
 
 #[inline]
 fn rpm(addr: u64, buf: &mut [u8]) -> bool {
@@ -189,5 +191,19 @@ pub fn current_detection() -> Option<Detection> {
             via_mem: true,
             ..Default::default()
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn trial_avatar_maps_to_base_element() {
+        // 10000903 = 伊涅芙试玩版（剧情临时第五人），元素雷 = 3
+        assert_eq!(lookup_avatar(10000903), Some(("伊涅芙·试用", 3)));
+        assert_eq!(lookup_avatar(10000030), Some(("钟离", 6)));
+        assert!(lookup_avatar(10000001).is_none());
+        assert!((AVATAR_ID_MIN..=AVATAR_ID_MAX).contains(&10000903));
     }
 }

@@ -1,5 +1,6 @@
-//! 自动生成：tools/gen_avatar_table.py ← data/characters.json —— 不要手改。
+//! 自动生成：tools/gen_avatar_table.py ← data/characters.json + data/trial_avatars.json —— 不要手改。
 //! (avatarId, 名字, 元素索引)；元素 0..6 对应 ELEMENT_KEYS，9 = 旅行者（ELEM_TRAVELER）。
+//! 100009xx = 剧情/活动试玩角色（本体复制行，名字带「·试用」）。
 
 pub static AVATAR_TABLE: &[(u32, &str, u8)] = &[
     (10000002, "神里绫华", 5),
@@ -126,4 +127,10 @@ pub static AVATAR_TABLE: &[(u32, &str, u8)] = &[
     (10000143, "薇斯纳", 2),
     (10000148, "阿罗夏", 3),
     (10000150, "奥黛塔", 5),
+    (10000901, "玛薇卡·试用", 0),
+    (10000902, "胡桃·试用", 0),
+    (10000903, "伊涅芙·试用", 3),
+    (10000904, "哥伦比娅·试用", 1),
+    (10000998, "旅行者", 9),
+    (10000999, "旅行者", 9),
 ];

@@ -1,0 +1,30 @@
+{
+  "source": "GuraFoundation/YuanShenResources ExcelBinOutput/AvatarExcelConfigData.json (2026-12-15)",
+  "note": "剧情/活动试玩角色（100009xx 段）在 AvatarExcelConfigData 里是本体角色的复制行，只换了 id / 展示资源。这里记录 trial_id -> 与本体一致的 sideIconName，tools/gen_avatar_table.py 用它与 data/characters.json 的 icon 匹配，查出本体名字和元素。",
+  "trial_avatars": [
+    {
+      "id": 10000901,
+      "side_icon": "UI_AvatarIcon_Side_Mavuika"
+    },
+    {
+      "id": 10000902,
+      "side_icon": "UI_AvatarIcon_Side_Hutao"
+    },
+    {
+      "id": 10000903,
+      "side_icon": "UI_AvatarIcon_Side_Ineffa"
+    },
+    {
+      "id": 10000904,
+      "side_icon": "UI_AvatarIcon_Side_Columbina"
+    },
+    {
+      "id": 10000998,
+      "side_icon": "UI_AvatarIcon_Side_PlayerBoy"
+    },
+    {
+      "id": 10000999,
+      "side_icon": "UI_AvatarIcon_Side_PlayerGirl"
+    }
+  ]
+}
