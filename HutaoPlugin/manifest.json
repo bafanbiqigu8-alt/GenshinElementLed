@@ -1,0 +1,14 @@
+{
+  "name": "原神元素灯效",
+  "id": "GenshinElementLed",
+  "version": {
+    "major": 1,
+    "minor": 0,
+    "patch": 0
+  },
+  "author": [
+    "GenshinElementLed"
+  ],
+  "description": "让 DualSense 灯条随原神当前角色的元素变色：胡桃启动游戏时把 inject 内的原生模块注入游戏进程，进程内抓取队伍栏写入共享内存，灯控程序零截图延迟读取。",
+  "iconPath": "icon.png"
+}

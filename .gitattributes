@@ -1,0 +1,6 @@
+* text=auto
+*.png binary
+*.bin binary
+*.hutao binary
+*.dll binary
+*.exe binary

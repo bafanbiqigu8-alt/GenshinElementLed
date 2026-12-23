@@ -1,0 +1,65 @@
+{
+  "_说明": "改完保存后重启工具生效。colors 为各元素 RGB 颜色；fade_ms 为换色渐变毫秒；min_score 为头像识别最低置信度(0~1)。",
+  "poll_interval_ms": 120,
+  "fade_ms": 250,
+  "min_score": 0.8,
+  "game_processes": [
+    "YuanShen.exe",
+    "GenshinImpact.exe"
+  ],
+  "no_game_grace_s": 4.0,
+  "unknown_hold_s": 1.5,
+  "colors": {
+    "pyro": [
+      255,
+      60,
+      20
+    ],
+    "hydro": [
+      30,
+      110,
+      255
+    ],
+    "anemo": [
+      0,
+      220,
+      170
+    ],
+    "electro": [
+      160,
+      70,
+      255
+    ],
+    "dendro": [
+      110,
+      205,
+      40
+    ],
+    "cryo": [
+      130,
+      220,
+      255
+    ],
+    "geo": [
+      255,
+      175,
+      30
+    ],
+    "unknown": [
+      190,
+      190,
+      200
+    ],
+    "off": [
+      0,
+      0,
+      0
+    ]
+  },
+  "led_brightness": "high",
+  "restore_color_on_exit": [
+    0,
+    0,
+    255
+  ]
+}

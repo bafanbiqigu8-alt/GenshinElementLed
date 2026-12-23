@@ -1,0 +1,7 @@
+mss>=9.0
+hidapi>=0.14
+pillow>=10.0
+numpy>=2.0
+opencv-python>=4.8
+pystray>=0.19
+pydualsense>=0.7.5
