@@ -1,18 +1,24 @@
 //! 灯控状态机（移植自 main.py 的 App._compute_target / write_led / 渐变逻辑）。
 //! 时间单位统一为毫秒（GetTickCount64）。
+//! v1.2.0 起同一份 HID 报告里顺带写 DualSense 自适应扳机（按当前角色武器类型选效果，见 hid::weapon_triggers）。
 
 use crate::detector::Detection;
-use crate::hid::DualsenseHid;
+use crate::hid::{DualsenseHid, Triggers};
 use crate::settings::Settings;
+use crate::templates::weapon_cn;
 
 pub struct LedController {
     pub settings: Settings,
     led: DualsenseHid,
     last_element: Option<u8>,
+    /// 当前角色的武器类型（None = 未知）：决定自适应扳机效果
+    last_weapon: Option<u8>,
     last_seen_ms: u64,
     no_game_since: Option<u64>,
     target: [u8; 3],
     current: [u8; 3],
+    /// 上一次写给手柄的扳机状态（None = 扳机功能关闭 / 未写）
+    cur_triggers: Option<Triggers>,
     trans: Option<([u8; 3], [u8; 3], u64)>, // from, to, start_ms
     need_force: bool,
     led_retry_at: u64,
@@ -54,16 +60,33 @@ impl LedController {
             settings,
             led: DualsenseHid::new(brightness),
             last_element: None,
+            last_weapon: None,
             last_seen_ms: 0,
             no_game_since: None,
             target: off,
             current: off,
+            cur_triggers: None,
             trans: None,
             need_force: true,
             led_retry_at: 0,
             led_ok: false,
             warn_at: 0,
             warned_once: false,
+        }
+    }
+
+    /// 目标扳机状态：
+    ///   - 功能关闭 → None（报告里完全不碰扳机字段，保持旧行为）
+    ///   - 在游戏中，或离场宽限期内（last_element 还在）→ 按当前武器给效果
+    ///   - 彻底离场（熄灯后）→ 全 OFF，释放扳机
+    fn target_triggers(&self, in_game: bool) -> Option<Triggers> {
+        if !self.settings.trigger_effect {
+            return None;
+        }
+        if in_game || self.last_element.is_some() {
+            Some(crate::hid::weapon_triggers(self.last_weapon, self.settings.trigger_strength))
+        } else {
+            Some(Triggers::OFF)
         }
     }
 
@@ -113,6 +136,7 @@ impl LedController {
         if let Some(since) = self.no_game_since {
             if now.saturating_sub(since) > grace_ms {
                 self.last_element = None;
+                self.last_weapon = None;
                 return (self.settings.colors[8], false);
             }
         }
@@ -122,19 +146,25 @@ impl LedController {
         (self.settings.colors[8], false)
     }
 
-    fn write_led(&mut self, now: u64, color: [u8; 3]) {
-        if color == self.current && !self.need_force && self.led.connected() {
+    fn write_led(&mut self, now: u64, color: [u8; 3], triggers: Option<Triggers>) {
+        if color == self.current
+            && triggers == self.cur_triggers
+            && !self.need_force
+            && self.led.connected()
+        {
             return;
         }
         if !self.led.connected() && now < self.led_retry_at {
             self.current = color;
+            self.cur_triggers = triggers;
             return;
         }
-        let force = self.need_force || color != self.current;
-        match self.led.set_color(color, force) {
+        let force = self.need_force || color != self.current || triggers != self.cur_triggers;
+        match self.led.set_output(color, triggers, force) {
             Ok(_wrote) => {
                 self.need_force = false;
                 self.current = color;
+                self.cur_triggers = triggers;
                 if !self.led_ok {
                     self.led_ok = true;
                     self.warned_once = false;
@@ -144,6 +174,7 @@ impl LedController {
             }
             Err(e) => {
                 self.current = color;
+                self.cur_triggers = triggers;
                 self.need_force = true;
                 self.led_ok = false;
                 self.led_retry_at = now.saturating_add(3000);
@@ -164,6 +195,15 @@ impl LedController {
             self.no_game_since = Some(now);
         }
         if let Some(d) = det {
+            // 先更新武器类型：内存路径直接带 weapon；HUD 回退路径按角色名反查
+            if let Some(w) = d
+                .weapon
+                .or_else(|| d.name.as_deref().and_then(crate::avatar_mem::lookup_weapon_by_name))
+            {
+                self.last_weapon = Some(w);
+            } else if d.name.is_some() {
+                self.last_weapon = None; // 在场但认不出的角色（新角色 / 未知 avatarId）
+            }
             if let Some(e) = d.element {
                 if self.last_element != Some(e) {
                     let name = d.name.as_deref().unwrap_or("?");
@@ -179,10 +219,18 @@ impl LedController {
                     } else {
                         d.element_cn().to_string()
                     };
+                    let weapon_part = match self.last_weapon {
+                        Some(w) if self.settings.trigger_effect && w == crate::templates::WEAPON_BOW => {
+                            format!("·{}·扳机弓", weapon_cn(w))
+                        }
+                        Some(w) => format!("·{}", weapon_cn(w)),
+                        None => String::new(),
+                    };
                     crate::log_line(&format!(
-                        "当前角色: {}（{}） 置信度 {:.3} {}",
+                        "当前角色: {}（{}{}） 置信度 {:.3} {}",
                         name,
                         cn,
+                        weapon_part,
                         d.score,
                         if d.via_mem {
                             "内存直读".to_string()
@@ -222,7 +270,8 @@ impl LedController {
                 color = lerp(from, to, t);
             }
         }
-        self.write_led(now, color);
+        let triggers = self.target_triggers(in_game);
+        self.write_led(now, color, triggers);
     }
 
     pub fn current(&self) -> [u8; 3] {
@@ -269,6 +318,8 @@ mod tests {
             traveler_color: TRAVELER_COLOR_WHITE,
             detect_interval_ms: 8,
             mem_read: true,
+            trigger_effect: false,
+            trigger_strength: 100,
             colors: DEFAULT_COLORS,
             restore: [0, 0, 255],
             path: std::path::PathBuf::from("nonexistent_test.ini"),
@@ -286,5 +337,51 @@ mod tests {
             led.color_of(crate::templates::ELEM_TRAVELER, 0),
             traveler_gradient_color(&DEFAULT_COLORS, 0)
         );
+    }
+
+    #[test]
+    fn triggers_follow_weapon_and_game_state() {
+        use crate::hid::{TRIGGER_BOW, TRIGGER_FEEDBACK, TRIGGER_OFF};
+        use crate::settings::*;
+        use crate::templates::*;
+        let st = Settings {
+            enabled: true,
+            fade_ms: 250.0,
+            min_score: 0.8,
+            unknown_hold_s: 1.5,
+            no_game_grace_s: 4.0,
+            brightness: "high".to_string(),
+            traveler_element: 2,
+            traveler_color: TRAVELER_COLOR_GRADIENT,
+            detect_interval_ms: 8,
+            mem_read: true,
+            trigger_effect: true,
+            trigger_strength: 100,
+            colors: DEFAULT_COLORS,
+            restore: [0, 0, 255],
+            path: std::path::PathBuf::from("nonexistent_test.ini"),
+        };
+        let mut led = LedController::new(st);
+        // 不在游戏、没有角色 → 全 OFF（释放扳机）
+        assert_eq!(led.target_triggers(false), Some(crate::hid::Triggers::OFF));
+        // 弓箭角色在场 → R2 拉弓、L2 Feedback
+        led.last_element = Some(1);
+        led.last_weapon = Some(WEAPON_BOW);
+        let t = led.target_triggers(true).unwrap();
+        assert_eq!(t.r2[0], TRIGGER_BOW);
+        assert_eq!(t.l2[0], TRIGGER_FEEDBACK);
+        // 离场宽限期内（last_element 还在）保持
+        assert_eq!(led.target_triggers(false), Some(t));
+        // 切成非弓武器（如双手剑）→ 全 OFF，清掉弓留下的效果（其他武器手感留到下个版本）
+        led.last_weapon = Some(WEAPON_CLAYMORE);
+        let t2 = led.target_triggers(true).unwrap();
+        assert_eq!(t2.r2[0], TRIGGER_OFF);
+        assert_eq!(t2.l2[0], TRIGGER_OFF);
+        // 未知武器 → 全 OFF
+        led.last_weapon = None;
+        assert!(led.target_triggers(true).unwrap().is_off());
+        // 功能关闭 → None（不写扳机字段）
+        led.settings.trigger_effect = false;
+        assert_eq!(led.target_triggers(true), None);
     }
 }

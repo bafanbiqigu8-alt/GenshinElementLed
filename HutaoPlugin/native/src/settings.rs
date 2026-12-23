@@ -12,6 +12,8 @@
 //!   traveler_color=gradient       # 旅行者灯色：gradient=七元素色循环混合渐变 / white=纯白 / element=按 traveler_element
 //!   detect_interval_ms=8           # 两次识别之间的最小间隔（抓帧循环里顺带限速）
 //!   mem_read=1                     # 1=优先内存直读 avatarId（失败回退 HUD）；0=只用 HUD
+//!   trigger_effect=1               # 自适应扳机：弓箭角色给 DualSense R2/L2 写扳机效果（1=开 0=关；其他武器下个版本再做）
+//!   trigger_strength=100           # 扳机力度百分比 0~150（100=默认，0 等价关闭效果）
 //!   color_pyro=255,60,20
 //!   color_hydro=30,110,255
 //!   color_anemo=0,220,170
@@ -46,6 +48,10 @@ pub struct Settings {
     pub detect_interval_ms: u64,
     /// 1 = 优先用内存直读 avatarId（失败自动回退 HUD 图像识别）；0 = 只用 HUD
     pub mem_read: bool,
+    /// 自适应扳机：弓箭角色按武器给 R2/L2 写扳机效果（v1.2.0 仅弓）；false = 报告里完全不碰扳机字段
+    pub trigger_effect: bool,
+    /// 扳机力度百分比 0..=150（100=默认；0 等价全 OFF）
+    pub trigger_strength: u8,
     pub colors: [[u8; 3]; 9], // 0..6 元素，7 unknown，8 off
     pub restore: [u8; 3],
     pub path: PathBuf,
@@ -74,6 +80,8 @@ traveler_element=anemo\n\
 traveler_color=gradient\n\
 detect_interval_ms=8\n\
 mem_read=1\n\
+trigger_effect=1\n\
+trigger_strength=100\n\
 color_pyro=255,60,20\n\
 color_hydro=30,110,255\n\
 color_anemo=0,220,170\n\
@@ -117,6 +125,8 @@ pub fn load() -> Settings {
         traveler_color: TRAVELER_COLOR_GRADIENT,
         detect_interval_ms: 8,
         mem_read: true,
+        trigger_effect: true,
+        trigger_strength: 100,
         colors: DEFAULT_COLORS,
         restore: [0, 0, 255],
         path: path.clone(),
@@ -175,6 +185,10 @@ pub fn load() -> Settings {
                 if let Ok(x) = v.parse::<u64>() { st.detect_interval_ms = x.min(1000); }
             }
             "mem_read" => st.mem_read = !(v == "0" || v.eq_ignore_ascii_case("false") || v.eq_ignore_ascii_case("off")),
+            "trigger_effect" => st.trigger_effect = !(v == "0" || v.eq_ignore_ascii_case("false") || v.eq_ignore_ascii_case("off")),
+            "trigger_strength" => {
+                if let Ok(x) = v.parse::<u32>() { st.trigger_strength = x.min(150) as u8; }
+            }
             "color_pyro" => if let Some(c) = parse_rgb(v) { st.colors[0] = c },
             "color_hydro" => if let Some(c) = parse_rgb(v) { st.colors[1] = c },
             "color_anemo" => if let Some(c) = parse_rgb(v) { st.colors[2] = c },

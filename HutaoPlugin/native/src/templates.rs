@@ -18,6 +18,20 @@ pub const ELEM_OFF: u8 = 8;
 /// 旅行者（空/荧）身份模板：模板只说明"这是旅行者"，具体元素由 ini traveler_element 决定
 pub const ELEM_TRAVELER: u8 = 9;
 
+/// 武器类型索引（与 avatar_table.rs 第 4 列一致，生成自 characters.json 的 weapon 字段）
+pub const WEAPON_SWORD: u8 = 0; // 单手剑
+pub const WEAPON_CLAYMORE: u8 = 1; // 双手剑
+pub const WEAPON_POLEARM: u8 = 2; // 长柄武器
+pub const WEAPON_CATALYST: u8 = 3; // 法器
+pub const WEAPON_BOW: u8 = 4; // 弓
+pub const WEAPON_UNKNOWN: u8 = 255;
+pub const WEAPON_CN: [&str; 5] = ["单手剑", "双手剑", "长柄武器", "法器", "弓"];
+
+/// 武器索引 → 中文名；未知返回 "未知武器"
+pub fn weapon_cn(w: u8) -> &'static str {
+    WEAPON_CN.get(w as usize).copied().unwrap_or("未知武器")
+}
+
 pub struct CharTpl {
     pub element: u8, // 0..=6 对应 ELEMENT_KEYS；9 = 旅行者（见 ELEM_TRAVELER）
     pub name: String,

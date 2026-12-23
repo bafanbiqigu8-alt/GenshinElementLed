@@ -97,6 +97,8 @@ pub struct Detection {
     pub box_xywh: Option<(i32, i32, i32, i32)>, // x0,y0,x1,y1
     /// true = 来自内存直读 avatarId（非 HUD 图像识别）
     pub via_mem: bool,
+    /// 武器类型索引（0=单手剑 1=双手剑 2=长柄 3=法器 4=弓；None=未知）。内存路径来自 avatar_table，HUD 路径由灯控按名字反查
+    pub weapon: Option<u8>,
 }
 
 impl Detection {
@@ -1258,6 +1260,7 @@ impl Detector {
                             layout: Some(layout),
                             box_xywh: Some((ncx - si / 2, ncy - si / 2, ncx + si / 2, ncy + si / 2)),
                             via_mem: false,
+                            weapon: None,
                         };
                     }
                     self.verified = None;
@@ -1291,6 +1294,7 @@ impl Detector {
                     layout: Some(layout),
                     box_xywh: Some((top.cx - si / 2, top.cy - si / 2, top.cx + si / 2, top.cy + si / 2)),
                     via_mem: false,
+                    weapon: None,
                 };
             }
             return Detection {

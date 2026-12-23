@@ -3,12 +3,12 @@
   "id": "GenshinElementLed",
   "version": {
     "major": 1,
-    "minor": 1,
-    "patch": 2
+    "minor": 2,
+    "patch": 0
   },
   "author": [
     "GenshinElementLed"
   ],
-  "description": "让 DualSense 灯条随原神当前角色的元素变色：胡桃启动游戏时把 inject 内的原生模块注入游戏进程，优先内存直读当前角色 avatarId（失败回退 HUD 图像识别），灯控程序零截图延迟读取。",
+  "description": "让 DualSense 灯条随原神当前角色的元素变色，并按角色武器类型写入自适应扳机效果（弓=拉弓手感等）：胡桃启动游戏时把 inject 内的原生模块注入游戏进程，优先内存直读当前角色 avatarId（失败回退 HUD 图像识别），灯控零截图延迟读取。",
   "iconPath": "icon.png"
 }

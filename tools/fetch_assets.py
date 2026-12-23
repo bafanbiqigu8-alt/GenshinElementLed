@@ -2,7 +2,7 @@
 """下载原神角色「侧脸头像」模板与元素映射表。
 
 数据来源：
-  - 角色列表 / 元素 / 图标名：https://gi.yatta.moe/api/v2/chs/avatar （Project Amber，中文）
+  - 角色列表 / 元素 / 武器类型 / 图标名：https://gi.yatta.moe/api/v2/chs/avatar （Project Amber，中文）
   - 头像图片：https://enka.network/ui/<UI_AvatarIcon_Side_xxx>.png
 
 用法：
@@ -28,6 +28,15 @@ CHAR_FILE = DATA_DIR / "characters.json"
 AVATAR_API = "https://gi.yatta.moe/api/v2/chs/avatar"
 ENKA_UI = "https://enka.network/ui/{name}.png"
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) GenshinElementLed/1.0"
+
+# yatta 的 weaponType 字段 → 游戏内武器类型键（再映射到 avatar_table 的武器索引见 gen_avatar_table.py）
+WEAPON_MAP = {
+    "WEAPON_SWORD_ONE_HAND": "sword",
+    "WEAPON_CLAYMORE": "claymore",
+    "WEAPON_POLE": "polearm",
+    "WEAPON_CATALYST": "catalyst",
+    "WEAPON_BOW": "bow",
+}
 
 # yatta 的 element 字段 → 游戏内元素英文键
 ELEMENT_MAP = {
@@ -91,8 +100,9 @@ def main() -> int:
             skipped.append((av.get("name"), av.get("icon")))
             continue
         out = AVATAR_DIR / f"{side}.png"
+        weapon = WEAPON_MAP.get(av.get("weaponType") or "", "unknown")
         chars.append({"id": av.get("id"), "name": av.get("name"), "element": element,
-                      "icon": side, "file": f"avatars/{side}.png"})
+                      "weapon": weapon, "icon": side, "file": f"avatars/{side}.png"})
         tasks.append((side, out))
 
     print(f"共 {len(chars)} 个头像，开始下载/校验 ...")
@@ -132,6 +142,7 @@ def main() -> int:
     from collections import Counter
 
     print("元素统计：", dict(Counter(c["element"] for c in chars)))
+    print("武器统计：", dict(Counter(c["weapon"] for c in chars)))
     return 0
 
 

@@ -1,8 +1,8 @@
 # GenshinElementLed · 原神 DualSense 元素灯效
 
-让 DualSense 手柄灯条跟随《原神》**当前出战角色**的元素变色——切人即换色，认不出时保持上一个颜色、不乱跳。
+让 DualSense 手柄灯条跟随《原神》**当前出战角色**的元素变色——切人即换色，认不出时保持上一个颜色、不乱跳；v1.2.0 起弓箭角色还会按武器类型写入**自适应扳机**效果（R2 拉弓蓄力、L2 切瞄准）。
 
-- **当前版本**：v1.1.2（2026-12-23）
+- **当前版本**：v1.2.0（2026-12-23）
 - **平台**：Windows 10 / 11 x64
 - **已验证游戏版本**：原神 7.3.0（国服 `YuanShen.exe`；国际服 `GenshinImpact.exe` 同理）
 
@@ -76,7 +76,7 @@ base + 0x56ED890  → 根指针
 
 - 读的是「当前出战角色」的 id，**与队伍位置无关**：第 5 人、剧情里临时加入的试玩角色一样读得到
 - avatarId 落在 `10_000_000..=10_000_999` 才采信，任何一环校验失败都返回 `None` 并自动回退 HUD
-- `avatarId → (名字, 元素)` 查 `HutaoPlugin/native/src/avatar_table.rs`（136 个角色 + 6 个试玩 id，二分查找）
+- `avatarId → (名字, 元素, 武器)` 查 `HutaoPlugin/native/src/avatar_table.rs`（每名角色 + 2 位旅行者 + 6 个试玩 id，二分查找；武器列供自适应扳机用）
 - **试玩角色**（剧情 / 活动临时第 5 人）：内存里是 `100009xx` 段的 id，不是本体 id。`data/trial_avatars.json` 记录了这些 id 及其与本体一致的 `sideIconName`，`tools/gen_avatar_table.py` 用它与 `data/characters.json` 的 icon 匹配，自动继承本体的名字和元素：
 
   | 试玩 id | 映射 |
@@ -104,9 +104,30 @@ base + 0x56ED890  → 根指针
 ### 3. 灯控
 
 - 直接写 DualSense HID 输出报告：USB 64 字节 / 蓝牙 78 字节（带 CRC32），不依赖 DSX / DS4Windows / Steam Input
-- 换色 250ms 线性渐变；`valid_flag0=0x00`，只写灯条字段，不碰震动 / 触觉字段（不会打断游戏震动）
-- 游戏窗口消失 / 最小化超过 `no_game_grace_s` 秒 → 熄灭
-- 手柄断开会每 3 秒自动重连
+- 换色 250ms 线性渐变；默认 `valid_flag0=0x00`，只写灯条字段；开启 `trigger_effect` 后只额外置 `0x04|0x08`（R2/L2 扳机字段），震动 / 触觉位始终为 0（不会打断游戏震动）
+- 游戏窗口消失 / 最小化超过 `no_game_grace_s` 秒 → 熄灭（同时把手柄上的扳机效果清回 OFF 释放）
+- 手柄断开会每 3 秒自动重连（重连后自动补写当前颜色与扳机效果）
+
+### 4. 自适应扳机（v1.2.0 起，先只适配弓箭角色）
+
+原神手柄默认键位：弓箭角色瞄准中按住 **R2** 蓄力射击，**L2** 切换瞄准模式。DualSense 的扳机效果与灯条在**同一份输出报告**里：
+
+| 字段 | USB 偏移 | 蓝牙偏移 | 说明 |
+|---|---|---|---|
+| `valid_flag0` 的 bit2 / bit3 | `buf[1]` | `buf[2]` | `0x04` = 写 R2 效果，`0x08` = 写 L2 效果（合起来 `0x0C`；震动位 `0x01` 保持 0） |
+| R2 模式 / 10 字节参数 | `buf[11]` / `buf[12..22]` | `buf[12]` / `buf[13..23]` | 按下表 |
+| L2 模式 / 10 字节参数 | `buf[22]` / `buf[23..33]` | `buf[23]` / `buf[24..34]` | 按下表 |
+
+扳机行程分 0–9 共 10 个区，力度 1–8：
+
+| 当前角色武器 | R2 效果 | L2 效果 |
+|---|---|---|
+| **弓**（夜兰、甘雨、宵宫、提纳里、温迪……，含试玩版） | **Bow** `0x22`：start 2 → end 8，力度 5，回弹 5 —— 蓄力越深阻力越大，拉满附近有回弹感 | **Feedback** `0x21`：从第 3 区起，力度 3 —— 切换瞄准时的一小段轻阻力 |
+| 其他武器 / 未知角色 | OFF `0x05` | OFF `0x05`（切到非弓角色时清掉弓留下的效果；双手剑 / 长柄 / 单手剑 / 法器的专属手感留到下个版本） |
+
+- 武器类型来自 `avatar_table.rs` 第 4 列（`data/characters.json` 的 `weapon` 字段，源自 yatta `weaponType`）；试玩角色继承本体武器；旅行者是单手剑（本期不触发）；HUD 回退路径按识别出的角色名反查
+- `trigger_effect=0` 时完全不写扳机字段（字节级等同 v1.1.2）
+- 离场熄灯、手柄断开、DLL 卸载前都会发一帧全 OFF，避免扳机一直发硬
 
 ## 配置
 
@@ -124,6 +145,8 @@ base + 0x56ED890  → 根指针
 | `led_brightness` | high | high / medium / low |
 | `traveler_color` | gradient | 旅行者灯色：`gradient` 七元素色循环混合渐变 / `white` 纯白 / `element` 按 `traveler_element` 单色 |
 | `traveler_element` | anemo | 旅行者当前元素（仅 `traveler_color=element` 时生效）：pyro / hydro / anemo / electro / dendro / cryo / geo（也可写 火/水/风/雷/草/冰/岩） |
+| `trigger_effect` | 1 | 自适应扳机：1 = 弓箭角色写 R2 拉弓 / L2 切瞄准效果（其他武器全 OFF）；0 = 完全不碰扳机字段（等同 v1.1.2 行为） |
+| `trigger_strength` | 100 | 扳机力度百分比 0~150（100 = 默认；0 等价关闭效果） |
 | `color_pyro` … `color_geo` | 见上表 | 7 种元素颜色，`r,g,b` |
 | `color_unknown` | 190,190,200 | 认不出角色的颜色 |
 | `color_off` | 0,0,0 | 熄灯颜色 |
@@ -142,10 +165,12 @@ base + 0x56ED890  → 根指针
 
 ```
 [tick 34404843ms] [pid 10896] 内存直读 avatarId 生效（内存快速路径）
-[tick 34404843ms] [pid 10896] 当前角色: 伊涅芙·试用（雷） 置信度 1.000 内存直读
-[tick 34108187ms] [pid 10896] 当前角色: 伊涅芙（雷） 置信度 0.931 第4行 [手柄界面]
-[tick 34296437ms] [pid 10896] 当前角色: 夜兰（水） 置信度 1.000 内存直读
+[tick 34404843ms] [pid 10896] 当前角色: 伊涅芙·试用（雷·长柄武器） 置信度 1.000 内存直读
+[tick 34108187ms] [pid 10896] 当前角色: 伊涅芙（雷·长柄武器） 置信度 0.931 第4行 [手柄界面]
+[tick 34296437ms] [pid 10896] 当前角色: 夜兰（水·弓·扳机弓） 置信度 1.000 内存直读
 ```
+
+括号里第二段是武器类型；`扳机弓` 表示这一角色正在写自适应扳机效果（非弓角色不显示这一段）。
 
 常见问题：
 
@@ -169,19 +194,19 @@ D:\GenshinElementLed\
 │  ├─ native\                    Rust 原生 DLL（cargo 工程）
 │  │  └─ src\
 │  │     ├─ lib.rs               worker 主循环（抓帧 / 内存直读 / 回退 HUD / 灯控 / 共享内存）
-│  │     ├─ avatar_mem.rs        内存直读 avatarId（RVA 常量、字典查找、校验）
-│  │     ├─ avatar_table.rs      avatarId → (名字, 元素) 查找表（由脚本生成，勿手改）
+│  │     ├─ avatar_mem.rs        内存直读 avatarId（RVA 常量、字典查找、校验、按 id/名字查武器）
+│  │     ├─ avatar_table.rs      avatarId → (名字, 元素, 武器) 查找表（由脚本生成，勿手改）
 │  │     ├─ detector.rs          头像模板匹配 + 队伍栏行定位（键鼠 / 手柄）
-│  │     ├─ templates.rs         内嵌模板加载
-│  │     ├─ hid.rs               DualSense HID 写入（USB / 蓝牙）
-│  │     ├─ led.rs               灯控状态机（渐变 / 保持 / 熄灯）
+│  │     ├─ templates.rs         内嵌模板加载 + 武器类型常量
+│  │     ├─ hid.rs               DualSense HID 写入（USB / 蓝牙，灯条 + 自适应扳机）
+│  │     ├─ led.rs               灯控状态机（渐变 / 保持 / 熄灯 / 按武器写扳机）
 │  │     ├─ settings.rs          ini 读写
-│  │     └─ bin\                 avatar_probe / detect_cli / inject_dll / standalone_loader ...
+│  │     └─ bin\                 avatar_probe / detect_cli / inject_dll / standalone_loader / led_probe ...
 │  ├─ tools\                     export_templates.py（导出 templates.bin）、dotnet-install.ps1 等
 │  ├─ build.ps1                  一键构建并打包 .hutao（-Install 安装到胡桃）
 │  └─ dist\GenshinElementLed.hutao  成品插件包
 ├─ Standalone\                   独立版输出目录（Loader exe + Hook dll + 使用说明）
-├─ data\                         characters.json（136 角色 + icon）、trial_avatars.json（试玩 id）
+├─ data\                         characters.json（138 条含元素 / 武器 + icon）、trial_avatars.json（试玩 id）
 ├─ tools\                        gen_avatar_table.py / fetch_assets.py / live_avatar_probe.py / calibrate.py / test_led.py
 ├─ genshin_led\                  Python 纯屏幕识别旧版（main.py 的库）
 ├─ main.py / run.bat             Python 旧版入口（不注入，调试 / 回退）
@@ -224,6 +249,7 @@ rustup run 1.98.1-x86_64-pc-windows-gnu cargo test
 
 ## 版本记录
 
+- **v1.2.0**（2026-12-23）— 新增 DualSense **自适应扳机**（先只适配弓箭角色）：`characters.json` 补 `weapon` 字段、`avatar_table` 增至 4 列（名字 / 元素 / 武器），弓箭角色 R2 写 Bow `0x22` 拉弓效果（start 2→8、力度 5、回弹 5）、L2 写 Feedback `0x21` 轻阻力（区 3 起、力度 3），其他武器与未知角色全 OFF；新增 ini `trigger_effect` / `trigger_strength`；只置 `valid_flag0` 的 R2/L2 位（`0x0C`），不碰震动；离场 / 断开 / 卸载前发 OFF 释放；`led_probe trig` 可脱离游戏试手感。另：同步 yatta 列表新增角色达妮卡、安娜丝塔夏（`characters.json` 136→138 条，`avatar_table` +2）
 - **v1.1.2**（2026-12-23）— 旅行者灯色不再是固定风绿：新增 ini `traveler_color`，默认 `gradient`（七元素色循环混合渐变，周期 6 秒），可选 `white`（纯白）或 `element`（旧行为按 `traveler_element` 单色）
 - **v1.1.1**（2026-12-23）— 支持剧情 / 活动「试玩角色」（临时第 5 人，`100009xx` 段 avatarId）：值域上限放到 `10000999`，`avatar_table` 并入 6 个试玩 id（按 icon 匹配本体元素），内存直读不再被值域校验挡掉
 - **v1.1.0**（2026-12-23）— 新增「内存直读 avatarId」主路径（只读，切人秒变），读不到自动回退 HUD；新增 `mem_read` 配置；同期修复：灯条写入不再误清震动（`valid_flag0=0x00`）、HUD 置信度假高分（f32 累加改 f64 并钳制）、支持旅行者（模板增至 124）
@@ -235,6 +261,7 @@ rustup run 1.98.1-x86_64-pc-windows-gnu cargo test
 - 内存链 RVA 只对原神 7.3.0 实测；游戏更新后失配会自动回退 HUD，但需要重新定位 RVA 才能恢复内存直读
 - 旅行者只能认到「旅行者」身份，不知道当前共鸣元素：默认用七色渐变（或 `traveler_color=white` 纯白）；只有 `traveler_color=element` 时才需要手动指定 `traveler_element` 并在切换共鸣后改 ini + 重启游戏
 - 新出的试玩 id 不在 `trial_avatars.json` 里时会按「在场但认不出」处理（保持颜色 1.5 秒），需补表重生成
+- 自适应扳机 v1.2.0 只做了弓箭角色（其他武器全 OFF，双手剑 / 长柄 / 单手剑 / 法器的专属手感留到下个版本，`hid.rs` 里 `trigger_weapon` 等打包函数已备好）；扳机写入只在 USB 下用 `led_probe trig` 验证过，蓝牙路径按协议 +1 偏移与重算 CRC 类推、未实测；游戏内实际握感与 `trigger_strength` 的最佳数值需实机试
 - 蓝牙模式下的 DualSense 灯条写入已按协议实现，但只实测了 USB
 - 非 16:9 分辨率、游戏内 HUD 位置被改动的场景未全面验证（可用 `tools\calibrate.py --exe --loop 0.5` 出标注图排查）
 - 纯屏幕识别旧版（`main.py`）没有内存直读、试玩角色、旅行者支持，仅作调试 / 回退用

@@ -173,12 +173,27 @@ pub fn lookup_avatar(id: u32) -> Option<(&'static str, u8)> {
         .map(|i| (AVATAR_TABLE[i].1, AVATAR_TABLE[i].2))
 }
 
+/// avatarId → 武器索引（0=单手剑 1=双手剑 2=长柄武器 3=法器 4=弓 255=未知）
+pub fn lookup_weapon(id: u32) -> Option<u8> {
+    AVATAR_TABLE
+        .binary_search_by_key(&id, |x| x.0)
+        .ok()
+        .map(|i| AVATAR_TABLE[i].3)
+}
+
+/// HUD 回退路径：按角色名反查武器类型（名字带「·试用」后缀时先剥掉）
+pub fn lookup_weapon_by_name(name: &str) -> Option<u8> {
+    let base = name.strip_suffix("·试用").unwrap_or(name);
+    AVATAR_TABLE.iter().find(|r| r.1 == base).map(|r| r.3)
+}
+
 /// 供灯控用的 Detection：内存路径成功 → 直接给元素；表里没这个 id → 只给 active_row（按"在场但认不出"处理）。
 pub fn current_detection() -> Option<Detection> {
     let id = read_current_avatar_id()?;
     match lookup_avatar(id) {
         Some((name, elem)) => Some(Detection {
             element: Some(elem),
+            weapon: lookup_weapon(id),
             name: Some(name.to_string()),
             score: 1.0,
             via_mem: true,
@@ -205,5 +220,27 @@ mod tests {
         assert_eq!(lookup_avatar(10000030), Some(("钟离", 6)));
         assert!(lookup_avatar(10000001).is_none());
         assert!((AVATAR_ID_MIN..=AVATAR_ID_MAX).contains(&10000903));
+    }
+
+    #[test]
+    fn weapon_lookup_by_id_and_name() {
+        use crate::templates::*;
+        // 夜兰 10000060 弓、钟离 10000030 长柄、那维莱特 10000087 法器、迪卢克 10000016 双手剑、琴 10000003 单手剑
+        assert_eq!(lookup_weapon(10000060), Some(WEAPON_BOW));
+        assert_eq!(lookup_weapon(10000030), Some(WEAPON_POLEARM));
+        assert_eq!(lookup_weapon(10000087), Some(WEAPON_CATALYST));
+        assert_eq!(lookup_weapon(10000016), Some(WEAPON_CLAYMORE));
+        assert_eq!(lookup_weapon(10000003), Some(WEAPON_SWORD));
+        // 试玩角色继承本体武器（伊涅芙·试用 = 长柄）
+        assert_eq!(lookup_weapon(10000903), Some(WEAPON_POLEARM));
+        // 旅行者（空/荧及试玩段）都是单手剑
+        assert_eq!(lookup_weapon(10000005), Some(WEAPON_SWORD));
+        assert_eq!(lookup_weapon(10000007), Some(WEAPON_SWORD));
+        assert_eq!(lookup_weapon(10000998), Some(WEAPON_SWORD));
+        assert_eq!(lookup_weapon(10000001), None);
+        // HUD 名字反查（带/不带「·试用」后缀）
+        assert_eq!(lookup_weapon_by_name("甘雨"), Some(WEAPON_BOW));
+        assert_eq!(lookup_weapon_by_name("胡桃·试用"), Some(WEAPON_POLEARM));
+        assert_eq!(lookup_weapon_by_name("avatarId 10000099"), None);
     }
 }

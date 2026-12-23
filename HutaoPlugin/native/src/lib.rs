@@ -474,12 +474,14 @@ fn worker_main() {
         None
     };
     log_line(&format!(
-        "config: {} (enabled={}, fade_ms={}, min_score={}, brightness={})",
+        "config: {} (enabled={}, fade_ms={}, min_score={}, brightness={}, trigger_effect={}, trigger_strength={}%)",
         settings.path.display(),
         settings.enabled,
         settings.fade_ms,
         settings.min_score,
-        settings.brightness
+        settings.brightness,
+        settings.trigger_effect,
+        settings.trigger_strength
     ));
 
     let shm = match Shm::create(SHM_NAME) {
