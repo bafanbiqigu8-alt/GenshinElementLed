@@ -8,7 +8,8 @@
 //!   unknown_hold_s=1.5
 //!   no_game_grace_s=4.0
 //!   led_brightness=high            # high / medium / low
-//!   traveler_element=anemo         # 旅行者当前元素：pyro/hydro/anemo/electro/dendro/cryo/geo
+//!   traveler_element=anemo         # 旅行者当前元素：pyro/hydro/anemo/electro/dendro/cryo/geo（仅 traveler_color=element 时生效）
+//!   traveler_color=gradient       # 旅行者灯色：gradient=七元素色循环混合渐变 / white=纯白 / element=按 traveler_element
 //!   detect_interval_ms=8           # 两次识别之间的最小间隔（抓帧循环里顺带限速）
 //!   mem_read=1                     # 1=优先内存直读 avatarId（失败回退 HUD）；0=只用 HUD
 //!   color_pyro=255,60,20
@@ -25,6 +26,11 @@ use std::path::PathBuf;
 
 pub const ELEM_KEYS_CN: [&str; 7] = ["pyro", "hydro", "anemo", "electro", "dendro", "cryo", "geo"];
 
+/// 旅行者灯色模式（ini `traveler_color`）
+pub const TRAVELER_COLOR_ELEMENT: u8 = 0; // 按 traveler_element 的单一元素色（旧行为）
+pub const TRAVELER_COLOR_WHITE: u8 = 1; // 纯白
+pub const TRAVELER_COLOR_GRADIENT: u8 = 2; // 七元素色循环混合渐变
+
 #[derive(Clone)]
 pub struct Settings {
     pub enabled: bool,
@@ -33,8 +39,10 @@ pub struct Settings {
     pub unknown_hold_s: f32,
     pub no_game_grace_s: f32,
     pub brightness: String,
-    /// 旅行者（空/荧）当前元素索引 0..=6；模板只能认出"是旅行者"，灯色由这里决定
+    /// 旅行者（空/荧）当前元素索引 0..=6；仅 traveler_color=element 时生效
     pub traveler_element: u8,
+    /// 旅行者灯色模式：0=按元素 1=白 2=七色渐变
+    pub traveler_color: u8,
     pub detect_interval_ms: u64,
     /// 1 = 优先用内存直读 avatarId（失败自动回退 HUD 图像识别）；0 = 只用 HUD
     pub mem_read: bool,
@@ -63,6 +71,7 @@ unknown_hold_s=1.5\n\
 no_game_grace_s=4.0\n\
 led_brightness=high\n\
 traveler_element=anemo\n\
+traveler_color=gradient\n\
 detect_interval_ms=8\n\
 mem_read=1\n\
 color_pyro=255,60,20\n\
@@ -105,6 +114,7 @@ pub fn load() -> Settings {
         no_game_grace_s: 4.0,
         brightness: "high".to_string(),
         traveler_element: 2, // anemo
+        traveler_color: TRAVELER_COLOR_GRADIENT,
         detect_interval_ms: 8,
         mem_read: true,
         colors: DEFAULT_COLORS,
@@ -151,6 +161,15 @@ pub fn load() -> Settings {
                 } else if let Some(i) = ["火", "水", "风", "雷", "草", "冰", "岩"].iter().position(|k| *k == v.trim()) {
                     st.traveler_element = i as u8;
                 }
+            }
+            "traveler_color" => {
+                let vl = v.trim().to_ascii_lowercase();
+                st.traveler_color = match vl.as_str() {
+                    "white" | "白" | "白色" => TRAVELER_COLOR_WHITE,
+                    "gradient" | "grad" | "rainbow" | "mixed" | "渐变" | "七色" | "七色渐变" => TRAVELER_COLOR_GRADIENT,
+                    "element" | "elem" | "元素" => TRAVELER_COLOR_ELEMENT,
+                    _ => st.traveler_color,
+                };
             }
             "detect_interval_ms" => {
                 if let Ok(x) = v.parse::<u64>() { st.detect_interval_ms = x.min(1000); }

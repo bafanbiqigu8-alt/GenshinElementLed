@@ -2,7 +2,7 @@
 
 让 DualSense 手柄灯条跟随《原神》**当前出战角色**的元素变色——切人即换色，认不出时保持上一个颜色、不乱跳。
 
-- **当前版本**：v1.1.1（2026-12-23）
+- **当前版本**：v1.1.2（2026-12-23）
 - **平台**：Windows 10 / 11 x64
 - **已验证游戏版本**：原神 7.3.0（国服 `YuanShen.exe`；国际服 `GenshinImpact.exe` 同理）
 
@@ -86,7 +86,10 @@ base + 0x56ED890  → 根指针
   | 10000903 | 伊涅芙·试用（雷） |
   | 10000904 | 哥伦比娅·试用（水） |
   | 10000998 / 10000999 | 旅行者（元素跟 ini 的 `traveler_element` 走） |
-- **旅行者**：模板 / 表里只能认到「这是旅行者」（元素索引 9），元素本身分不出，灯色取 ini 的 `traveler_element`（默认 `anemo`），切换共鸣后改 ini 并重启游戏
+- **旅行者**：模板 / 表里只能认到「这是旅行者」（元素索引 9），元素本身分不出。灯色由 ini 的 `traveler_color` 决定：
+  - `gradient`（默认）：**七元素色循环混合渐变**——灯条在 7 个元素色之间平滑过渡（火→水→风→雷→草→冰→岩，周期 6 秒，颜色取 ini 里的 `color_*`）
+  - `white`：纯白 `255,255,255`
+  - `element`：旧行为，按 `traveler_element`（默认 `anemo`）的单一元素色；切换共鸣后需改 ini 并重启游戏
 - **版本相关性**：上面的 RVA 是原神 7.3.0 的，游戏更新后如果链条失配会自动回退 HUD（不会崩）。重新定位的方法与历次探针记录在 `docs/avatarid_memory_probe_notes.md`，探针工具是 `tools/live_avatar_probe.py` 与 `HutaoPlugin/native/src/bin/avatar_probe.rs`
 
 ### 2. 兜底：HUD 图像识别
@@ -119,7 +122,8 @@ base + 0x56ED890  → 根指针
 | `unknown_hold_s` | 1.5 | 认不出角色时保持原色多久再变灰白 |
 | `no_game_grace_s` | 4.0 | 游戏窗口消失 / 最小化后延迟多久熄灯 |
 | `led_brightness` | high | high / medium / low |
-| `traveler_element` | anemo | 旅行者当前元素：pyro / hydro / anemo / electro / dendro / cryo / geo（也可写 火/水/风/雷/草/冰/岩） |
+| `traveler_color` | gradient | 旅行者灯色：`gradient` 七元素色循环混合渐变 / `white` 纯白 / `element` 按 `traveler_element` 单色 |
+| `traveler_element` | anemo | 旅行者当前元素（仅 `traveler_color=element` 时生效）：pyro / hydro / anemo / electro / dendro / cryo / geo（也可写 火/水/风/雷/草/冰/岩） |
 | `color_pyro` … `color_geo` | 见上表 | 7 种元素颜色，`r,g,b` |
 | `color_unknown` | 190,190,200 | 认不出角色的颜色 |
 | `color_off` | 0,0,0 | 熄灯颜色 |
@@ -220,6 +224,7 @@ rustup run 1.98.1-x86_64-pc-windows-gnu cargo test
 
 ## 版本记录
 
+- **v1.1.2**（2026-12-23）— 旅行者灯色不再是固定风绿：新增 ini `traveler_color`，默认 `gradient`（七元素色循环混合渐变，周期 6 秒），可选 `white`（纯白）或 `element`（旧行为按 `traveler_element` 单色）
 - **v1.1.1**（2026-12-23）— 支持剧情 / 活动「试玩角色」（临时第 5 人，`100009xx` 段 avatarId）：值域上限放到 `10000999`，`avatar_table` 并入 6 个试玩 id（按 icon 匹配本体元素），内存直读不再被值域校验挡掉
 - **v1.1.0**（2026-12-23）— 新增「内存直读 avatarId」主路径（只读，切人秒变），读不到自动回退 HUD；新增 `mem_read` 配置；同期修复：灯条写入不再误清震动（`valid_flag0=0x00`）、HUD 置信度假高分（f32 累加改 f64 并钳制）、支持旅行者（模板增至 124）
 - **v1.0.1**（2026-12-23）— HUD 识别兼容：键鼠界面队伍栏整体上移、手柄界面亮背景干扰；新增独立加载器（脱离胡桃）
@@ -228,7 +233,7 @@ rustup run 1.98.1-x86_64-pc-windows-gnu cargo test
 ## 已知限制
 
 - 内存链 RVA 只对原神 7.3.0 实测；游戏更新后失配会自动回退 HUD，但需要重新定位 RVA 才能恢复内存直读
-- 旅行者只能认到「旅行者」身份，元素靠 ini 手动指定（切换共鸣后需改 ini + 重启游戏）
+- 旅行者只能认到「旅行者」身份，不知道当前共鸣元素：默认用七色渐变（或 `traveler_color=white` 纯白）；只有 `traveler_color=element` 时才需要手动指定 `traveler_element` 并在切换共鸣后改 ini + 重启游戏
 - 新出的试玩 id 不在 `trial_avatars.json` 里时会按「在场但认不出」处理（保持颜色 1.5 秒），需补表重生成
 - 蓝牙模式下的 DualSense 灯条写入已按协议实现，但只实测了 USB
 - 非 16:9 分辨率、游戏内 HUD 位置被改动的场景未全面验证（可用 `tools\calibrate.py --exe --loop 0.5` 出标注图排查）
