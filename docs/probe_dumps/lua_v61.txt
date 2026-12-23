@@ -1,0 +1,141 @@
+# v61 CurLocalAvatar / CurTeamAvatars key lookup
+hits=8
+[env1] table@0x179502450 key="GetLocalAvatarSitEntityConfigId" -> cfunc@0x14BF7E3C0
+[env1] table@0x179502450 key="GetLocalAvatarConfigId" -> cfunc@0x14BF7DB50
+[env1] table@0x179C9D230 key="LocalAvatar" -> int(3)
+[env1] table@0x179C9B070 key="LocalAvatar" -> int(1)
+[env1] table@0x179C9B630 key="LocalAvatar" -> int(4)
+[env1] table@0x179C323B0 key="LocalAvatar" -> int(1)
+[env1] table@0x179C2B630 key="CurTeamAvatars" -> int(7)
+[env1] table@0x179C2B630 key="CurLocalAvatar" -> int(8)
+
+=== table@0x179502450 fields:
+    [StartGuide] = cfunc@0x14BD0C470
+    [DeployStory] = cfunc@0x14BF80260
+    [CreateQuestCwdBanTrigger] = cfunc@0x14BF80350
+    [CancelCustomTracing] = cfunc@0x14BF81E30
+    [ResumeActor] = cfunc@0x14BF7F6D0
+    [ClearNpcFollowTask] = cfunc@0x14BF7CF20
+    [IsCodeSwitchEnable] = cfunc@0x14BF81E80
+    [StartAvatarShakeHead] = cfunc@0x14BF7E0F0
+    [SetNpcAnimator] = cfunc@0x14BF7CBB0
+    [CallOnAvatarSit] = cfunc@0x14BF7DBA0
+    [DoNpcAvatarChangePendantVisual] = cfunc@0x14BF7D470
+    [DoClearLookAtTarget] = cfunc@0x14BF7D010
+    [DoResetFloatingWalkSpeedRatio] = cfunc@0x14BF7CD90
+    [ShowLunaRiteMark] = cfunc@0x14BF80FD0
+    [FreeBlackScreenControl] = cfunc@0x14BF7EA00
+    [StartCinePlay] = cfunc@0x14BD0C150
+    [RemoveTempControl] = cfunc@0x14BF7E0A0
+    [DoAttachEffect] = cfunc@0x14BF7D5B0
+    [UncallOnAvatarSit] = cfunc@0x14BF7E050
+    [StopCurEmojiBubble] = cfunc@0x14BF7D100
+    [DisableMainPageWithConfig] = cfunc@0x14BF7FE50
+    [GetLocalAvatarSitEntityConfigId] = cfunc@0x14BF7E3C0
+    [HandleQuestLoadingCtxOpForLua] = cfunc@0x14BF80F30
+    [UncallOnDoorOpen] = cfunc@0x14BF7E910
+    [FireEventToNpcById] = cfunc@0x14BF7F400
+    [GetNpcAlias] = cfunc@0x14BF7FF40
+    [SetNpcDyncToGround] = cfunc@0x14BF7C750
+    [CancelDefaultEmo] = cfunc@0x14BF7D3D0
+    [DoAttachSetAnimatorInteger] = cfunc@0x14BF7D6F0
+    [GetCameraDistanceRatio] = cfunc@0x14BF7D920
+    [SetQuestWeather] = cfunc@0x14BF7FD10
+    [TriggerAvatarAbility] = cfunc@0x14BF7DB00
+    [ShowBlitzRushStagePage] = cfunc@0x14BF80B70
+    [DoAttachSetVisible] = cfunc@0x14BF7D6A0
+    [ShowActivityPage] = cfunc@0x14BF811B0
+    [TakeBlackScreenControl] = cfunc@0x14BF7E9B0
+    [AvatarDoFreeStyle] = cfunc@0x14BF7DEC0
+    [SyncAvatarMotion] = cfunc@0x14BF7DA60
+    [VeryImportantWarning] = cfunc@0x14BD0D3C0
+    [ShowActivityAsterPage] = cfunc@0x14BF80D50
+    [TryVehicleOffDisableEff] = cfunc@0x14BF81AC0
+    [PrepareDataByFullPath] = cfunc@0x14BF7F180
+    [ChangeNpcMat] = cfunc@0x14BF7CE80
+    [TryShowQuestEventItemFirstGetDialog] = cfunc@0x14BF80CB0
+    [BanAvatarFreeStyle] = cfunc@0x14BF7D830
+    [ShowQuestSpecHint] = cfunc@0x14BF82290
+    [ShowTextMapWithParam] = cfunc@0x14BF7E1E0
+    [GetCameraEuler] = cfunc@0x14BF7E7D0
+    [SetGlobalVector] = cfunc@0x14BF7F770
+    [VeryImportantError] = cfunc@0x14BD0CBF0
+    [SetMainPageFeatureDisable] = cfunc@0x14BD0CF60
+    [IceCreatureHideSpec] = table@0x179508690
+    [ShowBargainPage] = cfunc@0x14BF812A0
+    [NotifyActorCreateSoft] = cfunc@0x14BF7F5E0
+    [UnrequireLua] = cfunc@0x14BF7E190
+    [ClearCacheCmdExternal] = cfunc@0x14BF7CA70
+    [GenNextTaskUniqId] = cfunc@0x14BF7E780
+    [EnterMusicPartyTrialLevel] = cfunc@0x14BF803F0
+    [DoAttachSetAnimatorTrigger] = cfunc@0x14BF7C5C0
+    [DisableControlInfo] = table@0x179507090
+    [CallOnElemViewOpenInSpecificArea] = cfunc@0x14BF7E2D0
+    [ShowHachiStagePage] = cfunc@0x14BF81110
+    [DoLookAt] = cfunc@0x14BF7C980
+    [LogWarning] = cfunc@0x14BD0C740
+    [GetCurSitEntityConfigId] = cfunc@0x14BF7DF60
+    [<>c__DisplayClass369_0] = table@0x179507250
+    [CommonSourceType] = table@0x179505D10
+    [LogError] = cfunc@0x14BD0CFB0
+    [DoClearGeneralMark] = cfunc@0x14BF7D330
+    [IsQuestPlaceOccupied] = cfunc@0x14BF80620
+    [<>c] = table@0x179504D90
+    [IsAvatarInDive] = cfunc@0x14BF7C930
+    [IsCanUseControllerOriginalClipGetter] = cfunc@0x14BD0C100
+    [IsPlayingReminder] = cfunc@0x14BF81200
+    [IsAbyssalPalaceSceneNight] = cfunc@0x14BF7F900
+    [SetBlackScreenValue] = cfunc@0x14BF7E960
+    [NpcRunAwayTask] = cfunc@0x14BF7C430
+    [SetLevelQuestDialogEnableState] = cfunc@0x14BF7ED70
+    [GetLocalAvatarConfigId] = cfunc@0x14BF7DB50
+    [SwitchPhantom] = cfunc@0x14BF7DD80
+
+=== table@0x179C9D230 fields:
+    [LocalAvatar] = int(3)
+    [AllAvatars] = int(2)
+    [AllExcludeGWGO] = int(0)
+    [LocalTeam] = int(4)
+    [CombatExcludeGWGO] = int(1)
+
+=== table@0x179C9B070 fields:
+    [LocalAvatar] = int(1)
+    [TargetEntity] = int(2)
+    [GroupGadgetEntity] = int(3)
+    [GroupMonsterEntity] = int(4)
+    [LocalAvatarAuthority] = int(0)
+
+=== table@0x179C9B630 fields:
+    [Quest] = int(2)
+    [TransPoint] = int(1)
+    [Companion] = int(5)
+    [Boss] = int(11)
+    [LocalAvatar] = int(4)
+    [Task] = int(10)
+    [Monster] = int(6)
+    [Default] = int(0)
+    [NearHint] = int(8)
+    [ScenePoint] = int(9)
+    [Pin] = int(7)
+    [Custom] = int(3)
+
+=== table@0x179C323B0 fields:
+    [LocalAvatar] = int(1)
+    [None] = int(0)
+    [Team] = int(2)
+
+=== table@0x179C2B630 fields:
+    [Target] = int(2)
+    [Self] = int(0)
+    [SelfAttackTarget] = int(3)
+    [TargetOriginOwner] = int(12)
+    [Owner] = int(6)
+    [CurTeamAvatars] = int(7)
+    [Caster] = int(1)
+    [AllPlayerAvatars] = int(13)
+    [OriginOwner] = int(9)
+    [Team] = int(10)
+    [TargetOwner] = int(11)
+    [Other] = int(4)
+    [Applier] = int(5)
+    [CurLocalAvatar] = int(8)

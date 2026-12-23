@@ -1,0 +1,3 @@
+# v68 core getter code
+base=0x7FF6B50F0000 rva=0xFD1DA00 addr=0x7FF6C4E0DA00
+read 2048 bytes, first 32: 56 48 83 EC 20 48 8B 05 84 FE 9C F5 80 3D EB CF 99 F5 01 74 26 48 8B 88 D0 5A 00 00 31 F6 48 85 

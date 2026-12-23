@@ -1,0 +1,5 @@
+# v65 module base + xLua lookup code
+GetModuleHandleW(NULL) = 0x7FF6B50F0000
+tramp_rva=0x3B2DF0 lookup_rva=0x3B41C0
+tramp bytes: 56 57 48 83 EC 28 48 89 CE BA D7 B9 F0 FF E8 BD 13 00 00 48 89 F1 FF D0 89 C7 48 89 F1 BA D6 B9 F0 FF E8 E9 30 C7 FF 48 89 F1 85 C0 74 22 31 D2 E8 BB 30 C7 FF 48 89 F1 BA D6 B9 F0 FF E8 BE F3 
+lookup bytes read: 1024 (first: 48 83 EC 28 E8 47 FB FF FF 8B 48 08 83 F9 16 74 )

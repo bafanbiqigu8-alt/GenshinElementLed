@@ -1,0 +1,3 @@
+# v60 numeric-string avatarId scan in Lua heap
+[env0] objects=12211 hits=0
+[env1] objects=185879 hits=0

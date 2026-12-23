@@ -1,0 +1,52 @@
+# v71 sampler  expected_klass[0x7FF6BA805090]=0x500015DE0B0
+t0 = SystemTime { intervals: 134424856693782441 }
+t=     0ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=1 fails=0  <<< CHANGED
+t=  5009ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=26 fails=0
+t= 10017ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=51 fails=0
+t= 15025ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=76 fails=0
+t= 20034ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=101 fails=0
+t= 25043ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=126 fails=0
+t= 30062ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=151 fails=0
+t= 35071ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=176 fails=0
+t= 40079ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=201 fails=0
+t= 45089ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=226 fails=0
+t= 50098ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=251 fails=0
+t= 55108ms id=10000060 (0x9896BC) klass=0x500015DE0B0 value=0x70028C88C00 key=0x8000286 rdi=0x0 samples=276 fails=0
+t= 59515ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=298 fails=0  <<< CHANGED
+t= 64526ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=323 fails=0
+t= 69544ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=348 fails=0
+t= 74553ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=373 fails=0
+t= 79563ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=398 fails=0
+t= 84572ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=423 fails=0
+t= 89582ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=448 fails=0
+t= 94591ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=473 fails=0
+t= 99602ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=498 fails=0
+t=104612ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=523 fails=0
+t=109621ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=548 fails=0
+t=114631ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=573 fails=0
+t=119640ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=598 fails=0
+t=124649ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=623 fails=0
+t=129658ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=648 fails=0
+t=134666ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=673 fails=0
+t=139677ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=698 fails=0
+t=144687ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=723 fails=0
+t=149694ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=748 fails=0
+t=154706ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=773 fails=0
+t=159714ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=798 fails=0
+t=164723ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=823 fails=0
+t=169733ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=848 fails=0
+t=174743ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=873 fails=0
+t=179752ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=898 fails=0
+t=184760ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=923 fails=0
+t=189769ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=948 fails=0
+t=194779ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=973 fails=0
+t=199789ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=998 fails=0
+t=204798ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=1023 fails=0
+t=209808ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=1048 fails=0
+t=214817ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=1073 fails=0
+t=219825ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=1098 fails=0
+t=224833ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=1123 fails=0
+t=229842ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=1148 fails=0
+t=234851ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=1173 fails=0
+t=239860ms id=10000078 (0x9896CE) klass=0x500015DE0B0 value=0x7002B7B7000 key=0x8000284 rdi=0x0 samples=1198 fails=0
+END samples=1198 fails=0 last_id=Some(10000078)
